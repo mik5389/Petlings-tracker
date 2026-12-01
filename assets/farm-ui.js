@@ -29,6 +29,14 @@
  const limitedTabs=['recipes','discover','planner'];
  function applySpaceView(){
    const space=window.PetlingsFarms.current==='space';
+   const tierField=document.getElementById('animalTier')?.parentElement;
+   const animalFilter=document.getElementById('animalFilter');
+   const inventoryTier=document.getElementById('inventoryTier');
+   if(tierField)tierField.hidden=space;
+   if(animalFilter)animalFilter.hidden=space;
+   if(inventoryTier)inventoryTier.parentElement.hidden=space;
+   const help=document.getElementById('animalName')?.closest('.panel')?.querySelector('p.muted');
+   if(help)help.textContent=space?'Add summoned space pets, including ones you have not unlocked.':'Add animals you know exist, including ones you haven’t unlocked. Recipes can only use animals already listed here.';
    for(const id of limitedTabs){
      const tab=nav.querySelector('[data-tab="'+id+'"]');
      if(tab)tab.hidden=space;

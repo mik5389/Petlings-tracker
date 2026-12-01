@@ -28,7 +28,7 @@
     saveButton.disabled=!a||next===a.tier;
   }
   function openEditor(id){
-    if(!isAdmin)return;
+    if(!isAdmin||window.PetlingsFarms?.current==='space')return;
     const a=animal(id);if(!a)return;
     editingId=id;
     document.getElementById('petlingsEditName').textContent=a.name+' (currently Tier '+a.tier+')';
@@ -62,7 +62,7 @@
     previousRenderAnimals();
     const list=document.getElementById('animalList');
     list.querySelectorAll('.petlings-edit-button').forEach(b=>b.remove());
-    if(!isAdmin)return;
+    if(!isAdmin||window.PetlingsFarms?.current==='space')return;
     const q=document.getElementById('animalSearch').value.trim().toLowerCase();
     const t=document.getElementById('animalFilter').value;
     const visible=data.animals.filter(a=>a.name.toLowerCase().includes(q)&&(t==='all'||a.tier===Number(t)))
