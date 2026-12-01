@@ -4,9 +4,11 @@ const api=window.supabase?.createClient('https://cgsqwrptzxtvjdhogtzk.supabase.c
 let isAdmin=false,remoteReady=false;
 const personalKey='petlings-personal-v2';
 const seaKey='petlings-personal-sea-v1';
-let activeFarm=localStorage.getItem('petlings-active-farm-v1')==='sea'?'sea':'main';
+const spaceKey='petlings-personal-space-v1';
+const skyKey='petlings-personal-sky-v1';
+let activeFarm=['main','sea','space','sky'].includes(localStorage.getItem('petlings-active-farm-v1'))?localStorage.getItem('petlings-active-farm-v1'):'main';
 let changingFarm=false;
-function farmPersonalKey(){return activeFarm==='sea'?seaKey:personalKey}
+function farmPersonalKey(){return activeFarm==='sea'?seaKey:activeFarm==='space'?spaceKey:activeFarm==='sky'?skyKey:personalKey}
 function farmProgress(){return {inventory:{...data.inventory},tried:[...data.tried],discovered:Object.fromEntries(data.animals.map(a=>[a.id,!!a.discovered]))}}
 function saveCurrentFarm(){localStorage.setItem(farmPersonalKey(),JSON.stringify(farmProgress()))}
 
@@ -104,7 +106,7 @@ refreshAuth().then(loadShared);
 
 // Farm switching uses one shared encyclopedia and independent personal state.
 async function petlingsSwitchFarm(next){
- if(next!=='main'&&next!=='sea'||next===activeFarm)return;
+ if(!['main','sea','space','sky'].includes(next)||next===activeFarm)return;
  if(!remoteReady){toast('Wait for the encyclopedia to load.');return}
  saveCurrentFarm();
  changingFarm=true;activeFarm=next;localStorage.setItem('petlings-active-farm-v1',next);

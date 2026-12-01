@@ -17,20 +17,26 @@ function localSnapshot(){
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}};
   const main=read('petlings-personal-v2')||{inventory:{},tried:[],discovered:{}};
   const sea=read('petlings-personal-sea-v1')||{inventory:{},tried:[],discovered:{}};
+  const space=read('petlings-personal-space-v1')||{inventory:{},tried:[],discovered:{}};
+  const sky=read('petlings-personal-sky-v1')||{inventory:{},tried:[],discovered:{}};
   // Preserve the legacy root fields for older clients; new clients use farms.
-  return {...main,farms:{main,sea}};
+  return {...main,farms:{main,sea,space,sky}};
 }
 function applySnapshot(p){
   if(!p||typeof p!=='object')throw Error('Cloud progress is invalid.');
   const valid=x=>x&&typeof x.inventory==='object'&&Array.isArray(x.tried)&&typeof x.discovered==='object';
   const main=p.farms?.main||p;
   const sea=p.farms?.sea||(()=>{try{return JSON.parse(localStorage.getItem('petlings-personal-sea-v1'))}catch(_){return null}})()||{inventory:{},tried:[],discovered:{}};
-  if(!valid(main)||!valid(sea))throw Error('Cloud progress is invalid.');
+  const space=p.farms?.space||(()=>{try{return JSON.parse(localStorage.getItem('petlings-personal-space-v1'))}catch(_){return null}})()||{inventory:{},tried:[],discovered:{}};
+  const sky=p.farms?.sky||(()=>{try{return JSON.parse(localStorage.getItem('petlings-personal-sky-v1'))}catch(_){return null}})()||{inventory:{},tried:[],discovered:{}};
+  if(!valid(main)||!valid(sea)||!valid(space)||!valid(sky))throw Error('Cloud progress is invalid.');
   paused=true;
   try{
     localStorage.setItem('petlings-personal-v2',JSON.stringify(main));
     localStorage.setItem('petlings-personal-sea-v1',JSON.stringify(sea));
-    const current=window.PetlingsFarms?.current==='sea'?sea:main;
+    localStorage.setItem('petlings-personal-space-v1',JSON.stringify(space));
+    localStorage.setItem('petlings-personal-sky-v1',JSON.stringify(sky));
+    const current=window.PetlingsFarms?.current==='sea'?sea:window.PetlingsFarms?.current==='space'?space:window.PetlingsFarms?.current==='sky'?sky:main;
     data.inventory=Object.fromEntries(data.animals.map(a=>[a.id,Math.max(0,Math.floor(Number(current.inventory[a.id])||0))]));
     data.tried=current.tried.filter(x=>typeof x==='string');
     data.animals.forEach(a=>a.discovered=current.discovered[a.id]===true);
