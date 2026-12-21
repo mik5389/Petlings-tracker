@@ -1,6 +1,6 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');const root=path.join(__dirname,'..');const src=f=>fs.readFileSync(path.join(root,f),'utf8');
 test('recommendation worker ranks missing pets before merges, excludes discovered and reports failures',()=>{
- const messages=[];const c={self:{postMessage:m=>messages.push(m)},importScripts(){},PetlingsGuidedEngine:require('../assets/guided-engine.js')};vm.createContext(c);vm.runInContext(src('assets/home-recommendation-worker.js'),c);
+ const messages=[];const c={self:{postMessage:m=>messages.push(m)},importScripts(){},PetlingsRanking:require('../assets/ranking-engine.js'),PetlingsGuidedEngine:require('../assets/guided-engine.js')};vm.createContext(c);vm.runInContext(src('assets/home-recommendation-worker.js'),c);
  const animals=[{id:'a1',tier:1,name:'Cat',discovered:true},{id:'a2',tier:1,name:'Bunny',discovered:true},{id:'a3',tier:2,name:'Tiger',discovered:false},{id:'a4',tier:2,name:'Duck',discovered:false},{id:'a5',tier:3,name:'Lion',discovered:false},{id:'a6',tier:2,name:'Unknown',discovered:false}];
  c.self.onmessage({data:{animals,recipes:[{parents:['a1','a1'],result:'a3'},{parents:['a2','a2'],result:'a4'},{parents:['a3','a3'],result:'a5'}],inventory:{a2:2}}});
  const final=messages.at(-1);assert.equal(final.done,true);assert.equal(final.best.id,'a4');assert.equal(final.best.missing,0);assert.equal(final.best.merges,1);assert.equal(final.checked,4);assert.equal(final.failed,1);
