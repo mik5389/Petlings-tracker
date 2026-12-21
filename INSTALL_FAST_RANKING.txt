@@ -1,0 +1,29 @@
+PETLINGS - FAST DISCOVERY RANKING
+
+Upload all files in this patch to their corresponding paths in your existing
+GitHub repository. Replace index.html, sw.js and matching assets/tests files.
+Do not remove other files. No Supabase changes are needed.
+
+After GitHub Pages publishes, open the tracker and reload. If using the
+installed app, use Home > Update app & reload if offered (an open checklist
+will close; saved inventory is retained).
+
+Discover now uses a reusable, stock-aware quick estimator for all candidates.
+It aggregates demand across branches so owned pets cannot be counted twice.
+The best 12 estimated options at most are refined by the unchanged guided
+planner in a worker, with a soft 2.5-second refinement budget and an 8-second
+UI timeout. The initial ranking appears before refinement. Ranking is cached
+for up to six snapshots/views and is not calculated when Discover is hidden.
+Recipe detail artwork is generated only when expanded. Home recommendations
+use the same estimator and refinement. The full merge planner is unchanged.
+
+The displayed ranking is approximate: it can miss better alternative recipe
+chains, and the detailed planner can report a different cost. A quick-ranking
+failure does not prove a recipe chain is impossible. The full planner runs
+when a player chooses a plan. No data or artwork is changed.
+
+Verification: 6 new automated tests passed. Full suite 54/57; the same three
+pre-existing failures remain (two analytics test files and pagination test).
+Chromium HTTP navigation was blocked in the test environment; live browser
+and Supabase behavior have not been verified. The synthetic benchmark used
+184 animals, 6,651 recipes, and 2,600 candidate combinations, not live data.
