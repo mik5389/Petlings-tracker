@@ -29,9 +29,9 @@
     const q=search.value.trim().toLocaleLowerCase();
     const space=window.PetlingsFarms?.current==='space';
     const selected=space?'all':tier.value;
-    const rows=data.animals.filter(a=>(selected==='all'||a.tier===Number(selected))&&a.name.toLocaleLowerCase().includes(q)&&(display.value==='all'||q||quantity(a.id)>0)).sort((a,b)=>(space?0:a.tier-b.tier)||a.name.localeCompare(b.name));
-    hint.textContent=display.value==='owned'&&!q?'Showing animals you own. Search to find and add another.':'Use + / − or type a quantity. Changes save automatically.';
-    list.innerHTML=rows.map(a=>`<div class="item inventory-row" data-animal-id="${esc(a.id)}"><div>${PetlingsArt.pet(a.id)} ${space?'':`<span class="pill">Tier ${a.tier}</span>`}</div><div class="inventory-stepper"><button type="button" class="secondary" data-step="-1" aria-label="Remove one ${esc(a.name)}">−</button><input type="number" min="0" max="999999" step="1" inputmode="numeric" value="${quantity(a.id)}" aria-label="Quantity of ${esc(a.name)}"><button type="button" class="secondary" data-step="1" aria-label="Add one ${esc(a.name)}">+</button></div></div>`).join('')||'<p class="muted">No matching animals. Try searching by name or selecting All animals.</p>';
+    const rows=data.animals.filter(a=>(selected==='all'||a.tier===Number(selected))&&(PetlingsArt.visible(a)?a.name.toLocaleLowerCase().includes(q):q?a.name.toLocaleLowerCase()===q:true)&&(display.value==='all'||q||quantity(a.id)>0)).sort((a,b)=>(space?0:a.tier-b.tier)||a.name.localeCompare(b.name));
+    hint.textContent=display.value==='owned'&&!q?'Showing animals you own. Enter the exact name of a new pet to add it without spoilers.':'Use + / − or type a quantity. Changes save automatically.';
+    list.innerHTML=rows.map(a=>{const explicit=!!q&&a.name.toLocaleLowerCase()===q;const shown=PetlingsArt.visible(a)||explicit;const label=shown?a.name:'???';return `<div class="item inventory-row" data-animal-id="${esc(a.id)}"><div>${PetlingsArt.pet(a.id,'inline',!explicit||PetlingsArt.visible(a),explicit)} ${space?'':`<span class="pill">Tier ${a.tier}</span>`}</div><div class="inventory-stepper"><button type="button" class="secondary" data-step="-1" ${shown?'':'disabled'} aria-label="Remove one ${esc(label)}">−</button><input type="number" min="0" max="999999" step="1" inputmode="numeric" ${shown?'':'disabled'} value="${quantity(a.id)}" aria-label="Quantity of ${esc(label)}"><button type="button" class="secondary" data-step="1" ${shown?'':'disabled'} aria-label="Add one ${esc(label)}">+</button></div></div>`}).join('')||'<p class="muted">No matching animals. Try searching by name or selecting All animals.</p>';
   }
   // Override only the inventory list display; other inventory calculators stay intact.
   renderInventory=draw;
@@ -73,5 +73,6 @@
     if(future)future.innerHTML='';
     toast(farm+' inventory reset to 0. Other farms kept.');
   });
+  document.addEventListener('petlings:farm-changed',()=>{search.value='';draw();});
   draw();
 })();

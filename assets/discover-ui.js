@@ -28,7 +28,7 @@
     a.discovered = discovered;
     persist();
     toast(a.name + (discovered ? ' marked discovered!' : ' marked undiscovered!'));
-    renderDiscover();
+    renderAll();
     updateMarkButton();
   }
   function makeRow(text, note, id, spoiler) {
@@ -48,7 +48,7 @@
   }
   function updateMarkOptions() {
     const q = markInput.value.trim().toLocaleLowerCase();
-    const options = data.animals.filter(a => !q || a.name.toLocaleLowerCase().includes(q))
+    const options = data.animals.filter(a => PetlingsArt.visible(a)&&(!q || a.name.toLocaleLowerCase().includes(q)))
       .sort((a,b) => a.name.localeCompare(b.name)).slice(0,100);
     markList.replaceChildren(...options.map(a => {
       const opt = document.createElement('option'); opt.value = a.name; return opt;
@@ -113,13 +113,13 @@
       currentPage=Math.min(currentPage,Math.max(0,Math.ceil(ranked.length/pageSize)-1));
       for(const entry of ranked.slice(currentPage*pageSize,(currentPage+1)*pageSize)){
         const {a,recipes,bestRecipe,missing,merges}=entry;
-        const visible=reveal.checked||a.discovered;
+        const visible=PetlingsArt.visible(a);
         const title=visible?a.name+' (Tier '+a.tier+')':bestRecipe?bestRecipe.parents.map(name).join(' + '):'Undocumented animal';
         const readiness=Number.isFinite(missing)?(missing===0?(merges===0?'Ready to merge now':'Can breed with current inventory · '+merges+' merges'):'Missing '+missing+' Tier 1 animals · '+merges+' merges'):'No complete known breeding path';
         const note=(visible&&bestRecipe?'Best known recipe: '+bestRecipe.parents.map(name).join(' + ')+' · ':'')+readiness;
         const row=makeRow(title,note,visible?a.id:null,!visible);
         if(visible){row.firstChild.innerHTML=PetlingsArt.pet(a.id,'tile')+' <span class="pill">Tier '+a.tier+'</span>';if(bestRecipe)row.children[1].innerHTML='Best known recipe: '+PetlingsArt.combo(bestRecipe.parents,null,'inline')+' · '+esc(readiness);}
-        else if(bestRecipe)row.firstChild.innerHTML=PetlingsArt.combo(bestRecipe.parents);
+        else row.firstChild.innerHTML=bestRecipe?PetlingsArt.combo(bestRecipe.parents,a.id):PetlingsArt.pet(a.id,'tile');
         list.append(row);
         if(bestRecipe)attachPlan(row,bestRecipe.parents);
         if(visible&&recipes.length>1){
@@ -282,7 +282,7 @@
   status.addEventListener('change', onStatusChange);
   status.addEventListener('input', onStatusChange);
   filter.addEventListener('change',changeView);
-  reveal.addEventListener('change',()=>{try{localStorage.setItem(revealKey,String(reveal.checked));}catch(_){} changeView();});
+  // The shared spoiler control handles this checkbox after initialization.
   function updateMarkButton(){
     const selected = data.animals.find(a=>a.name.toLocaleLowerCase()===markInput.value.trim().toLocaleLowerCase());
     document.getElementById('discoveryMarkButton').textContent = selected?.discovered ? 'Mark undiscovered' : 'Mark discovered';

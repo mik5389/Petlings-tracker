@@ -24,7 +24,7 @@ function refreshRows(){
  for(const r of items){const line=document.createElement('label');line.className='item';line.style.cssText='display:flex;justify-content:flex-start;gap:12px;cursor:pointer';
  const check=document.createElement('input');check.type='checkbox';check.className='check';check.checked=selected.has(Number(r.dbid));check.disabled=busy;
  check.addEventListener('change',()=>{if(check.checked)selected.add(Number(r.dbid));else selected.delete(Number(r.dbid));updateCount()});
- const label=document.createElement('span');label.innerHTML=PetlingsArt.combo(r.parents,null,'inline');line.append(check,label);rows.append(line)}
+ const label=document.createElement('span');label.innerHTML=PetlingsArt.combo(r.parents,null,'inline',true,true);line.append(check,label);rows.append(line)}
  if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='No recipes for this animal.';rows.append(p)}
  updateCount();
 }

@@ -23,3 +23,8 @@
 #guidedOutput .guided-step>div{flex:1}
 #guidedOutput .pet-art-combo{gap:5px}
 @media(max-width:520px){#animalList{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} .pet-art-card .pet-art-image{width:94px;height:94px}.pet-art-tile .pet-art-image{width:44px;height:44px}.pet-art-tile{max-width:76px;font-size:.78rem}.pet-art-combo{gap:4px}#inventoryList .pet-art-image{width:34px;height:34px}}
+
+.pet-art-placeholder{display:grid;place-items:center;color:#8c6b43;background:#f1e6ca;border:1px dashed #b99555;border-radius:12px;width:64px;height:64px;font-size:2rem;font-weight:800;flex:none;max-width:100%}
+.pet-art-card .pet-art-placeholder{width:112px;height:112px;font-size:3rem}
+.petlings-known-entry{margin:10px 0 14px}.petlings-known-entry .inline input{width:auto;flex:1;min-width:140px}
+@media(max-width:520px){.pet-art-card .pet-art-placeholder{width:94px;height:94px}.pet-art-tile .pet-art-placeholder{width:44px;height:44px;font-size:1.5rem}}

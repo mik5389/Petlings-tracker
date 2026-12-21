@@ -23,17 +23,17 @@ guidedStyle.textContent='.guided-step-actions{display:flex;gap:8px;flex-wrap:wra
 document.head.append(guidedStyle);
 const el=id=>document.getElementById(id);
 const search=el('guidedSearch'),suggestions=el('guidedSuggestions'),tier=el('guidedParentTier');
-let selected='',matches=[],active=-1,current=null,index=0,history=[],requestForPlan=null,planFarm=null,finalChoice='',finalName='',finalTier=null,saveRecipe=true,finishing=false;
-const label=id=>animal(id)?.name||'Unknown';
+let selected='',matches=[],active=-1,current=null,index=0,history=[],requestForPlan=null,planFarm=null,finalChoice='',finalName='',finalTier=null,saveRecipe=true,finishing=false,identifyResult=false;
+const label=id=>PetlingsArt.displayName(id);
 const safe=s=>esc(String(s));
 function persist(){if(typeof personalSave==='function')personalSave();else localStorage.setItem(KEY,JSON.stringify(data))}
 function syncInventory(){renderInventory();renderInventoryCombos();}
 function choose(id){selected=id;search.value=label(id);suggestions.hidden=true;search.setAttribute('aria-expanded','false')}
-function showSuggestions(){const q=search.value.trim().toLowerCase();matches=data.animals.filter(a=>a.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,45);active=-1;suggestions.replaceChildren();matches.forEach((a,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML=PetlingsArt.suggestion(a.id,'(Tier '+a.tier+')');b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>choose(a.id));suggestions.append(b)});suggestions.hidden=!matches.length;search.setAttribute('aria-expanded',String(!suggestions.hidden))}
+function showSuggestions(){const q=search.value.trim().toLowerCase();matches=data.animals.filter(a=>PetlingsArt.visible(a)&&a.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,45);active=-1;suggestions.replaceChildren();matches.forEach((a,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML=PetlingsArt.suggestion(a.id,'(Tier '+a.tier+')');b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>choose(a.id));suggestions.append(b)});suggestions.hidden=!matches.length;search.setAttribute('aria-expanded',String(!suggestions.hidden))}
 search.addEventListener('input',()=>{selected='';showSuggestions()});search.addEventListener('focus',()=>{search.select();showSuggestions()});search.addEventListener('blur',()=>setTimeout(()=>suggestions.hidden=true,160));
 search.addEventListener('keydown',e=>{if(!['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key))return;e.preventDefault();if(e.key==='Escape'){suggestions.hidden=true;return}if(suggestions.hidden)showSuggestions();if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!matches.length)return;active=e.key==='ArrowDown'?(active+1)%matches.length:(active<0?matches.length-1:(active-1+matches.length)%matches.length);Array.from(suggestions.children).forEach((b,i)=>b.classList.toggle('active',i===active));suggestions.children[active]?.scrollIntoView({block:'nearest'})}else if(matches.length)choose(matches[active<0?0:active].id)});
 function fillTiers(){const old=tier.value;tier.innerHTML=Array.from({length:9},(_,i)=>'<option value="'+(i+1)+'">Tier '+(i+1)+' → '+(i+2)+'</option>').join('');if(old)tier.value=old;fillParents()}
-function fillParents(){const t=Number(tier.value||1),arr=tierAnimals(t),n=t>=7?3:2;const box=el('guidedParents');const previous=Array.from(box.querySelectorAll('select')).map(s=>s.value);box.innerHTML=Array.from({length:n},(_,i)=>'<select class="guided-parent" aria-label="Parent '+(i+1)+'">'+arr.map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join('')+'</select>').join('');box.querySelectorAll('select').forEach((s,i)=>{if(previous[i]&&arr.some(a=>a.id===previous[i]))s.value=previous[i]})}
+function fillParents(requested){const t=Number(tier.value||1),n=t>=7?3:2;const box=el('guidedParents');const previous=Array.isArray(requested)?requested:Array.from(box.querySelectorAll('select')).map(s=>s.value);const arr=tierAnimals(t).filter(a=>PetlingsArt.visible(a)||previous.includes(a.id));box.innerHTML=Array.from({length:n},(_,i)=>'<select class="guided-parent" aria-label="Parent '+(i+1)+'">'+arr.map(a=>'<option value="'+safe(a.id)+'">'+safe(label(a.id))+'</option>').join('')+'</select>').join('');box.querySelectorAll('select').forEach((s,i)=>{if(previous[i]&&arr.some(a=>a.id===previous[i]))s.value=previous[i]})}
 tier.addEventListener('change',fillParents);
 el('guidedType').addEventListener('change',()=>{const experimental=el('guidedType').value==='combination';el('guidedAnimalFields').hidden=experimental;el('guidedCombinationFields').hidden=!experimental});
 // Revert only the inventory changes caused by a guided merge. Other manual
@@ -56,7 +56,7 @@ function reverseHistory(inv){
   }
   return next;
 }
-function discardPlan(){current=null;index=0;history=[];requestForPlan=null;planFarm=null;finalChoice='';finalName='';finalTier=null;saveRecipe=true;el('guidedOutput').replaceChildren()}
+function discardPlan(){current=null;index=0;history=[];requestForPlan=null;planFarm=null;finalChoice='';finalName='';finalTier=null;saveRecipe=true;identifyResult=false;el('guidedOutput').replaceChildren()}
 function currentFarm(){return window.PetlingsFarms?.current||'main'}
 function planIsReady(){return current&&planFarm===currentFarm()&&remoteReady&&!changingFarm}
 function showMessage(text){const message=el('guidedMessage');if(message)message.textContent=text;else toast(text)}
@@ -94,12 +94,16 @@ steps.forEach((s,i)=>{const state=i<index?'done':i===index?'current':'upcoming';
 if(current.experiment){
   const parents=current.experiment.parents,parentTier=animal(parents[0])?.tier;
   const known=knownFinal(parents);
-  html+='<div class="notice"><strong>Final merge:</strong> '+PetlingsArt.combo(parents,known?.result||null)+(known?'':' → Undocumented result');
-  if(done&&!known){
+  html+='<div class="notice"><strong>Final merge:</strong> '+PetlingsArt.combo(parents,known?.result||'__undocumented__');
+  if(done&&!known&&!identifyResult&&!window.PetlingsSpoilers?.enabled){
+    html+='<p class="muted small">This combination is undocumented. Perform it in the game before identifying the result.</p><button type="button" id="guidedIdentifyResult" class="secondary">I have merged — identify result</button>';
+  }
+  if(done&&!known&&(identifyResult||window.PetlingsSpoilers?.enabled)){
     const candidates=data.animals.filter(a=>validResultTier(a.tier,parentTier)).sort((a,b)=>a.tier-b.tier||a.name.localeCompare(b.name));
     if(finalChoice==='__unknown__'&&!isAdmin)finalChoice='';
     if(finalChoice&&finalChoice!=='__unknown__'&&!candidates.some(a=>a.id===finalChoice))finalChoice='';
-    html+='<div style="margin-top:10px"><label for="guidedFinalResult">Animal received in the game</label><select id="guidedFinalResult"><option value="">Choose the result…</option>'+candidates.map(a=>'<option value="'+safe(a.id)+'"'+(finalChoice===a.id?' selected':'')+'>'+safe(a.name)+' (Tier '+a.tier+')</option>').join('')+(isAdmin?'<option value="__unknown__"'+(finalChoice==='__unknown__'?' selected':'')+'>Add new animal to encyclopedia (admin)</option>':'')+'</select></div>';
+    html+='<div style="margin-top:10px"><label for="guidedFinalResult">Animal received in the game</label><select id="guidedFinalResult"><option value="">Choose the result…</option>'+candidates.filter(a=>PetlingsArt.visible(a)||a.id===finalChoice).map(a=>'<option value="'+safe(a.id)+'"'+(finalChoice===a.id?' selected':'')+'>'+safe(a.name)+' (Tier '+a.tier+')</option>').join('')+(isAdmin?'<option value="__unknown__"'+(finalChoice==='__unknown__'?' selected':'')+'>Add new animal to encyclopedia (admin)</option>':'')+'</select></div>';
+    if(!window.PetlingsSpoilers?.enabled)html+='<div class="inline" style="margin-top:8px"><input id="guidedActualName" type="text" autocomplete="off" placeholder="Exact name of the animal received" style="width:auto;flex:1;min-width:140px"><button type="button" id="guidedUseActualName" class="secondary">Use this animal</button></div><p class="muted small">Enter the name you saw in the game to avoid revealing other undiscovered species.</p>';
     if(isAdmin&&finalChoice==='__unknown__'){
       if(!validResultTier(finalTier,parentTier))finalTier=parentTier+1;
       html+='<div style="margin-top:10px"><label for="guidedNewAnimalName">New animal name</label><input id="guidedNewAnimalName" type="text" autocomplete="off" value="'+safe(finalName)+'" placeholder="Enter the animal name"><p class="muted small">'+safe(farmName(currentFarm()))+' · Tier '+finalTier+'</p>';
@@ -122,9 +126,12 @@ if(done){
 }
 html+='<p class="muted small">Completing keeps your inventory changes. Clear Plan reverses only guided merges and keeps separately hatched animals. Recalculate starts a new checklist from current inventory.</p>';
 out.innerHTML=html;
+if(el('guidedIdentifyResult'))el('guidedIdentifyResult').onclick=()=>{identifyResult=true;draw();};
 if(el('guidedNext'))el('guidedNext').onclick=complete;
 if(el('guidedUndo'))el('guidedUndo').onclick=undo;
 if(el('guidedFinish'))el('guidedFinish').onclick=finishPlan;
+if(el('guidedUseActualName'))el('guidedUseActualName').onclick=()=>{const text=el('guidedActualName').value.trim().toLowerCase();const t=animal(current.experiment.parents[0])?.tier;const a=data.animals.find(a=>validResultTier(a.tier,t)&&a.name.toLowerCase()===text);if(!a){showMessage('No exact matching animal in this farm and result tier.'+(isAdmin?' Use Add new animal if needed.':''));return;}finalChoice=a.id;saveRecipe=true;draw();};
+if(el('guidedActualName'))el('guidedActualName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('guidedUseActualName').click();}};
 if(el('guidedFinalResult'))el('guidedFinalResult').onchange=e=>{finalChoice=e.target.value;saveRecipe=true;draw();};
 if(el('guidedNewAnimalName'))el('guidedNewAnimalName').oninput=e=>{finalName=e.target.value;el('guidedFinish').disabled=!finalName.trim();};
 if(el('guidedNewAnimalTier'))el('guidedNewAnimalTier').onchange=e=>{finalTier=Number(e.target.value);draw();};
@@ -253,7 +260,10 @@ function complete(){
       const change=Number(after[id]||0)-Number(before[id]||0);
       if(change)delta[id]=change;
     }
-    data.inventory=after;persist();history.push({delta});index++;syncInventory();draw();
+    const result=animal(s.result),wasDiscovered=result?.discovered;
+    data.inventory=after;if(result)result.discovered=true;
+    try{persist();}catch(e){data.inventory=before;if(result)result.discovered=wasDiscovered;throw e;}
+    history.push({delta});index++;syncInventory();renderAnimals();renderRecipes();draw();
   }catch(e){showMessage(e.message+'. Add the required animals to inventory, then recalculate or try again.');}
 }
 function undo(){
@@ -268,9 +278,10 @@ function undo(){
   data.inventory=restored;history.pop();index=Math.max(0,index-1);persist();syncInventory();draw();
 }
 // Discover can open the guided planner without duplicating its calculation logic.
-window.PetlingsGuided={openCombination(parents){el('guidedType').value='combination';el('guidedType').dispatchEvent(new Event('change'));const t=animal(parents[0])?.tier;if(t)tier.value=String(t);fillParents();document.querySelectorAll('.guided-parent').forEach((s,i)=>s.value=parents[i]||'');go();calculate({type:'combination',parents})},openAnimal(id){el('guidedType').value='animal';el('guidedType').dispatchEvent(new Event('change'));choose(id);go();calculate({type:'animal',target:id,quantity:1})}};
+window.PetlingsGuided={openCombination(parents){el('guidedType').value='combination';el('guidedType').dispatchEvent(new Event('change'));const t=animal(parents[0])?.tier;if(t)tier.value=String(t);fillParents(parents);document.querySelectorAll('.guided-parent').forEach((s,i)=>s.value=parents[i]||'');go();calculate({type:'combination',parents})},openAnimal(id){el('guidedType').value='animal';el('guidedType').dispatchEvent(new Event('change'));choose(id);go();calculate({type:'animal',target:id,quantity:1})}};
 function go(){document.querySelector('#tabs button[data-tab="planner"]')?.click();panel.scrollIntoView({block:'start',behavior:'smooth'})}
 // Keep the planner stable when inventory changes, but refresh tier choices after shared data loads.
-const oldRender=renderAll;renderAll=function(){oldRender();fillTiers();if(planIsReady()&&current.experiment&&index===current.steps.length)draw()};fillTiers();
+const oldRender=renderAll;renderAll=function(){oldRender();fillTiers();if(planIsReady())draw()};fillTiers();
+document.addEventListener('petlings:spoilers-changed',()=>{if(selected)search.value=label(selected);suggestions.hidden=true;search.setAttribute('aria-expanded','false');if(!window.PetlingsSpoilers.enabled){identifyResult=false;finalChoice='';finalName='';}if(current&&!finishing)draw();});
 document.addEventListener('petlings:artwork-changed',()=>{if(current&&!finishing)draw()});
 })();
