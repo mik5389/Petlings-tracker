@@ -1,0 +1,212 @@
+/* Petlings-inspired visual skin. No data, navigation, or application logic. */
+:root {
+  --pt-paper: #f7f0dc;
+  --pt-panel: #fff9eb;
+  --pt-card: #fcf8ed;
+  --pt-sand: #eddfbf;
+  --pt-line: #bb9659;
+  --pt-edge: #75502d;
+  --pt-ink: #4c301e;
+  --pt-muted: #795b3c;
+  --pt-gold: #ffd342;
+  --pt-green: #79b74e;
+  --pt-font: 'Baloo 2', 'Nunito', ui-rounded, 'Trebuchet MS', system-ui, sans-serif;
+  font-family: var(--pt-font);
+  color: var(--pt-ink);
+  background: var(--pt-paper);
+  color-scheme: light;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+body {
+  font-family: var(--pt-font);
+  color: var(--pt-ink);
+  background-color: var(--pt-paper);
+  background-image: repeating-linear-gradient(0deg, transparent 0 25px, #e8d8ae30 25px 50px), repeating-linear-gradient(90deg, transparent 0 25px, #e8d8ae30 25px 50px);
+  min-height: 100vh;
+}
+[hidden] { display: none !important; }
+header {
+  background: #fff8e8;
+  color: var(--pt-ink);
+  border-bottom: 2px solid var(--pt-line);
+  box-shadow: none;
+  padding-top: 22px;
+  padding-bottom: 20px;
+  text-align: center;
+}
+header h1, body > article h1 {
+  font-family: var(--pt-font);
+  font-weight: 800;
+  font-size: clamp(1.5rem, 5.7vw, 2.35rem);
+  line-height: 1.18;
+  color: var(--pt-ink);
+  letter-spacing: -.025em;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  margin: 0;
+}
+header p { color: var(--pt-muted); opacity: 1; font-weight: 600; margin-top: 7px; }
+h1,h2,h3,strong,summary { font-weight: 700; }
+h2 { font-size: 1.4rem; line-height: 1.2; letter-spacing: .01em; margin-bottom: 12px; }
+h3 { font-size: 1.13rem; line-height: 1.25; }
+p { margin: .65em 0; }
+main { padding-top: 20px; }
+.panel, body > article {
+  background: var(--pt-panel);
+  border: 2px solid var(--pt-line);
+  border-radius: 20px;
+  box-shadow: 0 3px 0 #b9955533, inset 0 0 0 2px #fffdf5;
+  padding: 18px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+#sharedStatus { background: #f0e5c9; padding: 9px 14px; font-size: .88rem; font-weight: 600; box-shadow: none; }
+#petlingsFarmBar { background: #fff8e7; }
+#petlingsFarmBar p { margin-bottom: 0; }
+#petlingsFarmSelect { font-weight: 700; }
+button, input, select, textarea { font: inherit; }
+button {
+  --button-top: #ffe577;
+  --button-bottom: #ffd13c;
+  --button-edge: #886029;
+  --button-shadow: #bd8b35;
+  background: linear-gradient(var(--button-top), var(--button-bottom));
+  color: var(--pt-ink);
+  border: 2px solid var(--button-edge);
+  border-radius: 13px;
+  box-shadow: inset 0 2px 0 #fff9d6a6, 0 3px 0 var(--button-shadow);
+  font-weight: 700;
+  line-height: 1.25;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 9px 14px;
+  overflow-wrap: anywhere;
+  transition: filter .12s, transform .12s, box-shadow .12s;
+  touch-action: manipulation;
+}
+button.secondary, #petlingsAccountShortcut {
+  --button-top: #f7ebcf;
+  --button-bottom: #e9d6ac;
+  --button-edge: #a27c45;
+  --button-shadow: #b99a67;
+  background: linear-gradient(var(--button-top), var(--button-bottom)) !important;
+  color: var(--pt-ink) !important;
+}
+button.danger {
+  --button-top: #ffeadb;
+  --button-bottom: #f2c7b2;
+  --button-edge: #a55b43;
+  --button-shadow: #c58d72;
+  color: #7e3429;
+}
+button:hover:not(:disabled) { filter: brightness(1.035); }
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 2px #6b442c30, 0 1px 0 var(--button-shadow); }
+button:disabled { opacity: .52; cursor: not-allowed; box-shadow: none; }
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #8b5d24; outline-offset: 3px; }
+#tabs { gap: 9px; padding: 2px 1px 5px; margin-bottom: 15px; }
+#tabs button {
+  --button-top: #f2e5c7;
+  --button-bottom: #e9d7b2;
+  --button-edge: #b38b50;
+  --button-shadow: #c5a471;
+  background: linear-gradient(var(--button-top), var(--button-bottom));
+  color: var(--pt-ink);
+  border-radius: 13px 13px 9px 9px;
+  padding: 10px 17px;
+  font-weight: 700;
+}
+#tabs button.active {
+  --button-top: #ffe77d;
+  --button-bottom: #ffd13b;
+  --button-edge: #956322;
+  --button-shadow: #c18c32;
+  background: linear-gradient(var(--button-top), var(--button-bottom));
+  color: var(--pt-ink);
+  box-shadow: inset 0 2px 0 #fff3b3, 0 3px 0 var(--button-shadow);
+}
+label { color: var(--pt-ink); font-size: .92rem; font-weight: 650; }
+input, select, textarea {
+  color: var(--pt-ink);
+  background: #fffdf5;
+  border: 2px solid #c8aa72;
+  border-radius: 11px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  font-size: 1rem;
+  box-shadow: inset 0 1px 2px #b9955512;
+}
+select { background-color: #f2e6ca; border-color: #9b7442; cursor: pointer; }
+input::placeholder, textarea::placeholder { color: #897457; opacity: 1; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #a67735; outline-offset: 2px; }
+input[type=checkbox], input[type=radio] { accent-color: #699e40; width: 20px; height: 20px; min-height: 0; padding: 0; vertical-align: middle; margin: 0 5px 0 0; box-shadow: none; flex: 0 0 auto; cursor: pointer; }
+input[type=file] { min-height: 0; }
+.muted, .reverse-note, #petlingsAccountFooter { color: var(--pt-muted); }
+.muted { font-size: .94rem; }
+.small { font-size: .87rem; }
+a, #about a { color: #79501f; text-decoration-color: #b99555; text-underline-offset: 3px; }
+.pill { background: #eee0bd; color: #694c2d; border: 1px solid #c7a66d; font-size: .82rem; font-weight: 650; }
+.item, .discovery-result, .discovery-ready-row, .guided-finish, #about details { border-color: #e5d3ad; }
+#animalList, #inventoryList { display: grid; gap: 9px; }
+#animalList > .item, #inventoryList > .item { border: 1.5px solid #c6a46a; border-radius: 13px; background: var(--pt-card); padding: 11px 12px; margin: 0; }
+#animalList .item strong, #inventoryList .item strong { font-size: 1.08rem; }
+#animalList label { margin: 5px 0 0; }
+.inventory-stepper { gap: 6px; }
+.inventory-stepper button.secondary { font-size: 1.35rem; line-height: 1; min-width: 44px; padding: 7px 9px; }
+.inventory-stepper button[data-step="1"] { --button-top: #d4eca6; --button-bottom: #a6d46f; --button-edge: #719b47; --button-shadow: #82a95c; }
+.inventory-stepper input { background: #fffdf5; width: 72px; font-weight: 700; }
+.notice { background: #fff0c8; border: 1.5px solid #d8ac57; border-radius: 13px; color: #68491f; }
+.recipe-animal-group, .reverse-card { background: var(--pt-card); border: 1.5px solid #c5a369; border-radius: 13px; }
+.recipe-animal-group summary { background: #f3e7ca; border-radius: 11px; }
+.recipe-animal-group[open] summary { border-radius: 11px 11px 0 0; }
+.recipe-tier-heading, .recipe-animal-group summary:after, .guided-step-number { color: #815a29; }
+.recipe-group-body { border-color: #e5d3ad; }
+.reverse-summary, .petlings-spoiler-control { background: #f0e5c9; border: 1.5px solid #d1b37b; border-radius: 12px; }
+.guided-progress { background: #e3d2ac; border: 1.5px solid #9c7540; height: 13px; }
+.guided-progress div { background: linear-gradient(#b4d77b,#79b74e) !important; }
+.guided-step { background: var(--pt-card); border: 1.5px solid #d5bd90; border-radius: 13px; }
+.guided-step > div { min-width: 0; overflow-wrap: anywhere; }
+.guided-step.current { background: #fff0bd; border: 2px solid #b6812c; outline: 2px solid #e6b745; outline-offset: -4px; }
+.guided-step.done { background: #e8f1d6; border-color: #9bb477; opacity: 1; }
+.bulk-row { border-color: #e5d3ad; }
+.bulk-row.ok { background: #edf4db; }
+.bulk-row.warn { background: #fff0c8; }
+.bulk-row.error { background: #fce4da; }
+.recipe-search-menu, .reverse-picker-menu, .quick-merge-suggestions, #guidedPlanner .guided-suggestions { background: var(--pt-card); border: 2px solid #b99555; box-shadow: 0 6px 16px #68491f30; }
+button.recipe-search-option, button.reverse-picker-option, button.quick-merge-option, #guidedPlanner .guided-suggestions button {
+  background: var(--pt-card); color: var(--pt-ink); border: 0; border-bottom: 1px solid #e5d3ad; border-radius: 0; box-shadow: none; font-weight: 600;
+}
+button.recipe-search-option:hover, button.recipe-search-option:focus, button.recipe-search-option.keyboard-active, button.reverse-picker-option:hover, button.reverse-picker-option.active, button.quick-merge-option:hover, button.quick-merge-option.active, #guidedPlanner .guided-suggestions button:hover, #guidedPlanner .guided-suggestions button.active { background: #ffedb4; }
+dialog, #petlingsEditDialog, #petlingsAnalyticsWelcome, #petlingsSurvey { font-family: var(--pt-font); background: var(--pt-panel) !important; color: var(--pt-ink) !important; border: 3px solid #79522e !important; border-radius: 23px !important; box-shadow: inset 0 0 0 3px #e8d1a1, 0 6px 0 #593b2940, 0 18px 45px #38271845 !important; max-width: calc(100vw - 24px); }
+dialog h2 { background: #eddfbf; border-bottom: 2px solid #b99555; border-radius: 11px 11px 0 0; text-align: center; padding: 11px 8px; }
+dialog::backdrop, #petlingsEditDialog::backdrop, #petlingsAnalyticsWelcome::backdrop { background: #382a1e85; }
+#toast { background: #604326; color: #fff8e7; border: 2px solid #d6b478; box-shadow: 0 3px 0 #382a1e55; z-index: 100; }
+.scroll { scrollbar-color: #b79b6b #f2e8d0; }
+@media (max-width: 600px) {
+  main { padding: 12px; }
+  header { padding: 17px 12px; }
+  header p { font-size: .9rem; }
+  .panel { padding: 14px; border-radius: 17px; }
+  #tabs { gap: 7px; }
+  #tabs button { font-size: .94rem; padding: 9px 4px; }
+  .fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); }
+  .fields > *, .inventory-filter-grid > * { min-width: 0; }
+  .guided-step { padding: 10px; gap: 8px; }
+  .guided-step-actions button { font-size: .94rem; }
+}
+@media (max-width: 360px) {
+  .inventory-filter-grid, .recipe-browser-tools { grid-template-columns: minmax(0,1fr); }
+  .inventory-stepper input { width: 66px; }
+}
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+/* Keep long planner choices readable and inventory controls aligned on phones. */
+@media (max-width: 480px) {
+  #guidedPlanner .fields { grid-template-columns: minmax(0,1fr); }
+  #inventoryList > .inventory-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
+  #inventoryList > .inventory-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 350px) {
+  #inventoryList > .inventory-row { grid-template-columns: minmax(0,1fr); }
+}
