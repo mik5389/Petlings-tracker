@@ -1,5 +1,5 @@
 /* Cache public app files and public artwork only. Never cache Supabase API/auth responses. */
-const VERSION='petlings-tracker-shell-home1',ART='petlings-tracker-public-art-v1';
+const VERSION='petlings-tracker-shell-markdiscovered1',ART='petlings-tracker-public-art-v1';
 const scope=self.registration.scope;
 const files=[
   "assets/01-core.js?v=home1",
@@ -21,7 +21,7 @@ const files=[
   "assets/app-icon-512.png",
   "assets/bulk-recipe-manager.js?v=home1",
   "assets/discover-engine.js?v=home1",
-  "assets/discover-ui.js?v=home1",
+  "assets/discover-ui.js?v=markdiscovered1",
   "assets/farm-ui.js?v=home1",
   "assets/game-theme.css?v=home1",
   "assets/guided-engine.js?v=home1",
