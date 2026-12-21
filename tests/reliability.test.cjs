@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const assetNames=[...html.matchAll(/<script\s+src="(assets\/[^\"]+\.js)"/g)].map(x=>x[1]);
+const assetNames=[...html.matchAll(/<script\s+src="(assets\/[^\"?]+\.js)(?:\?[^\"]*)?"/g)].map(x=>x[1]);
 function planner(){const context={};vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(root,'assets/reverse-engine.js'),'utf8'),context);return context.PetlingsReversePlanner.calculate;}
 const a=(id,tier,name=id)=>({id,tier,name});
 const r=(result,...parents)=>({result,parents});

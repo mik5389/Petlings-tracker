@@ -9,8 +9,10 @@ test('spoiler UI includes shared preference and discovery-based visibility',()=>
  assert.match(s,/enabled \|\| a\?\.discovered===true/);
  assert.match(s,/renderAnimals\(\);renderRecipes\(\)/);
 });
-test('animal and recipe lists use the same visibility rule',()=>{
- for(const f of ['06-collection.js','05-recipe-browser.js'])assert.match(fs.readFileSync(path.join(root,'assets',f),'utf8'),/PetlingsSpoilers\.visible/);
+test('collection includes masked animals while recipes hide undiscovered results',()=>{
+ const collection=fs.readFileSync(path.join(root,'assets','06-collection.js'),'utf8');
+ assert.match(collection,/PetlingsArt\.visible/);assert.match(collection,/\?\?\?/);
+ assert.match(fs.readFileSync(path.join(root,'assets','05-recipe-browser.js'),'utf8'),/PetlingsSpoilers\.visible/);
 });
 test('index loads spoiler UI after existing components',()=>{
  const s=fs.readFileSync(path.join(root,'index.html'),'utf8');
