@@ -8,6 +8,7 @@ const spaceKey='petlings-personal-space-v1';
 const skyKey='petlings-personal-sky-v1';
 let activeFarm=['main','sea','space','sky'].includes(localStorage.getItem('petlings-active-farm-v1'))?localStorage.getItem('petlings-active-farm-v1'):'main';
 let changingFarm=false;
+let farmCatalog=null;
 function farmPersonalKey(){return activeFarm==='sea'?seaKey:activeFarm==='space'?spaceKey:activeFarm==='sky'?skyKey:personalKey}
 function farmProgress(){return {inventory:{...data.inventory},tried:[...data.tried],discovered:Object.fromEntries(data.animals.map(a=>[a.id,!!a.discovered]))}}
 function saveCurrentFarm(){if(!remoteReady||changingFarm)return;localStorage.setItem(farmPersonalKey(),JSON.stringify(farmProgress()))}
@@ -56,6 +57,7 @@ async function query(table,method,body,filter){
 }
 async function loadShared(){if(!api){banner.textContent='Could not load database library. Check your internet connection.';return}banner.textContent='Loading shared animals and recipes…';try{
 const [allAnimals,allRecipes]=await Promise.all([query('animals','select'),query('recipes','select')]);
+farmCatalog=Object.fromEntries(['main','sea','space','sky'].map(f=>[f,allAnimals.filter(a=>(a.farm||'main')===f).map(a=>idOf(a.id))]));
 const animals=allAnimals.filter(a=>(a.farm||'main')===activeFarm);
 const recipes=allRecipes.filter(r=>(r.farm||'main')===activeFarm);
 const savedPersonal=JSON.parse(localStorage.getItem(farmPersonalKey())||'null');
@@ -132,4 +134,4 @@ async function petlingsSwitchFarm(next){
  saveCurrentFarm();
  document.dispatchEvent(new CustomEvent('petlings:farm-changed',{detail:{farm:next}}));
 }
-window.PetlingsFarms={get current(){return activeFarm},switchTo:petlingsSwitchFarm,saveCurrent:saveCurrentFarm};
+window.PetlingsFarms={get current(){return activeFarm},switchTo:petlingsSwitchFarm,saveCurrent:saveCurrentFarm,get catalog(){return farmCatalog;}};

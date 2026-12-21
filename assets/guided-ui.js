@@ -87,10 +87,10 @@ function calculate(request){
   discardPlan();current=result;requestForPlan={...request};planFarm=currentFarm();draw();
 }
 el('guidedCalculate').addEventListener('click',()=>calculate(makeRequest()));
-el('guidedRecalculate').addEventListener('click',()=>calculate(makeRequest()));
+el('guidedRecalculate').addEventListener('click',()=>calculate(requestForPlan||makeRequest()));
 function draw(){const out=el('guidedOutput');if(!current||finishing)return;const steps=current.steps,done=index===steps.length;const missing=current.missing.map(m=>m.count+' × '+label(m.id));let html='<div class="guided-summary"><strong>'+index+' / '+steps.length+' preparation merges completed</strong><p class="muted">'+(current.mode==='scratch'?'From scratch':'Using your inventory at calculation time')+' · '+steps.length+' known merges</p>'+(missing.length?'<p class="notice"><strong>Additional Tier 1 animals needed:</strong> '+current.missing.map(m=>m.count+' × '+PetlingsArt.pet(m.id)).join(', ')+'. Add these to your inventory before completing dependent steps.</p>':'<p class="muted">No additional Tier 1 animals needed for the calculated path.</p>')+'</div>';
 html+='<div class="guided-progress"><div style="width:'+(steps.length?Math.round(index/steps.length*100):100)+'%"></div></div><div class="guided-steps">';
-steps.forEach((s,i)=>{const state=i<index?'done':i===index?'current':'upcoming';html+='<div class="guided-step '+state+'"><span class="guided-step-number">'+(i+1)+'.</span><div><strong>'+PetlingsArt.combo(s.parents,s.result)+'</strong><div class="muted small">'+(state==='done'?'Completed':state==='current'?'Current merge':'Coming up')+'</div>'+(state==='current'?'<div class="guided-step-actions"><button id="guidedNext" type="button">'+(i===steps.length-1&&!current.experiment?'Complete merge &amp; finish plan':'Complete merge &amp; next step →')+'</button><button id="guidedUndo" type="button" class="secondary" '+(!history.length?'disabled':'')+'>Undo last merge</button><p id="guidedMessage" class="muted small" aria-live="polite"></p></div>':'')+'</div></div>'});html+='</div>';
+steps.forEach((s,i)=>{const state=i<index?'done':i===index?'current':'upcoming';html+='<div class="guided-step '+state+'"><span class="guided-step-number">'+(i+1)+'.</span><div><strong>'+PetlingsArt.combo(s.parents,s.result)+'</strong><div class="muted small">'+(state==='done'?'Completed':state==='current'?'Current merge':'Coming up')+'</div>'+(state==='current'?'<div class="guided-step-actions"><button id="guidedNext" type="button">'+(i===steps.length-1&&!current.experiment?'Complete merge &amp; finish plan':'Complete merge &amp; next step →')+'</button><button id="guidedDifferent" type="button" class="secondary">Different result</button><button id="guidedUndo" type="button" class="secondary" '+(!history.length?'disabled':'')+'>Undo last merge</button><p id="guidedMessage" class="muted small" aria-live="polite"></p></div>':'')+'</div></div>'});html+='</div>';
 if(current.experiment){
   const parents=current.experiment.parents,parentTier=animal(parents[0])?.tier;
   const known=knownFinal(parents);
@@ -122,12 +122,13 @@ if(current.experiment){
 if(done){
   const documented=current.experiment&&knownFinal(current.experiment.parents);
   html+='<p class="notice">'+(current.experiment?'All preparation merges are complete. Perform the final merge in the game, then record it here.':'You already have the requested target quantity. Complete the plan to mark it discovered.')+'</p><div class="guided-step-actions"><button id="guidedUndo" type="button" class="secondary" '+(!history.length?'disabled':'')+'>Undo last merge</button><p id="guidedMessage" class="muted small" aria-live="polite"></p></div>';
-  html+='<div class="guided-finish"><button id="guidedFinish" type="button" '+(current.experiment&&!documented&&(!finalChoice||(finalChoice==='__unknown__'&&!finalName.trim()))?'disabled':'')+'>'+(current.experiment?(finalChoice==='__unknown__'&&!documented?'Add animal &amp; complete merge':'Complete merge &amp; finish plan'):'Complete plan')+'</button></div>';
+  html+='<div class="guided-finish">'+(documented?'<button id="guidedDifferent" type="button" class="secondary">Different result</button> ':'')+'<button id="guidedFinish" type="button" '+(current.experiment&&!documented&&(!finalChoice||(finalChoice==='__unknown__'&&!finalName.trim()))?'disabled':'')+'>'+(current.experiment?(finalChoice==='__unknown__'&&!documented?'Add animal &amp; complete merge':'Complete merge &amp; finish plan'):'Complete plan')+'</button></div>';
 }
 html+='<p class="muted small">Completing keeps your inventory changes. Clear Plan reverses only guided merges and keeps separately hatched animals. Recalculate starts a new checklist from current inventory.</p>';
 out.innerHTML=html;
 if(el('guidedIdentifyResult'))el('guidedIdentifyResult').onclick=()=>{identifyResult=true;draw();};
 if(el('guidedNext'))el('guidedNext').onclick=complete;
+if(el('guidedDifferent'))el('guidedDifferent').onclick=openDifferent;
 if(el('guidedUndo'))el('guidedUndo').onclick=undo;
 if(el('guidedFinish'))el('guidedFinish').onclick=finishPlan;
 if(el('guidedUseActualName'))el('guidedUseActualName').onclick=()=>{const text=el('guidedActualName').value.trim().toLowerCase();const t=animal(current.experiment.parents[0])?.tier;const a=data.animals.find(a=>validResultTier(a.tier,t)&&a.name.toLowerCase()===text);if(!a){showMessage('No exact matching animal in this farm and result tier.'+(isAdmin?' Use Add new animal if needed.':''));return;}finalChoice=a.id;saveRecipe=true;draw();};
@@ -266,6 +267,59 @@ function complete(){
     history.push({delta});index++;syncInventory();renderAnimals();renderRecipes();draw();
   }catch(e){showMessage(e.message+'. Add the required animals to inventory, then recalculate or try again.');}
 }
+// Unexpected outcomes are real inventory transactions, not edits to shared recipes.
+const differentDialog=document.createElement('dialog');differentDialog.id='guidedDifferentDialog';
+differentDialog.innerHTML='<form method="dialog"><h2>Record a different result</h2><p class="muted">Enter the exact name you received in the game. Other undiscovered animals stay hidden.</p><label for="guidedDifferentName">Actual animal name</label><input id="guidedDifferentName" autocomplete="off" type="text"><div id="guidedDifferentKnown"></div><div id="guidedDifferentAdmin" hidden><label class="inline"><input type="checkbox" class="check" id="guidedDifferentNew"> Add this new species to the encyclopedia (admin)</label><label for="guidedDifferentTier">Actual tier</label><select id="guidedDifferentTier"></select></div><p id="guidedDifferentError" role="status" class="muted"></p><div class="inline"><button type="button" id="guidedDifferentSave">Record result &amp; recalculate</button><button type="submit" class="secondary">Cancel</button></div></form>';
+document.body.append(differentDialog);
+let differentContext=null;
+function openDifferent(){
+  if(finishing||!planIsReady())return;
+  const final=index===current.steps.length&&!!current.experiment;
+  const step=final?{parents:current.experiment.parents,result:knownFinal(current.experiment.parents)?.result}:current.steps[index];
+  if(!step?.result)return;
+  try{const t=validateParents(step.parents);PetlingsQuickMerge.apply(data.inventory,step.parents,step.result,1);
+    differentContext={plan:current,index,farm:currentFarm(),parents:[...step.parents],expected:step.result,t,final};
+    el('guidedDifferentName').value='';el('guidedDifferentError').textContent='';el('guidedDifferentNew').checked=false;el('guidedDifferentAdmin').hidden=!isAdmin;
+    el('guidedDifferentTier').innerHTML='<option value="'+(t+1)+'">Tier '+(t+1)+'</option>'+(t===1?'<option value="3">Tier 3 (bonus)</option>':'');
+    el('guidedDifferentKnown').innerHTML='<label for="guidedDifferentSelect">Or choose a visible animal</label><select id="guidedDifferentSelect"><option value="">Choose…</option>'+data.animals.filter(a=>validResultTier(a.tier,t)&&PetlingsArt.visible(a)).sort((a,b)=>a.name.localeCompare(b.name)).map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join('')+'</select>';
+    el('guidedDifferentSelect').onchange=e=>{const a=animal(e.target.value);if(a)el('guidedDifferentName').value=a.name;};
+    el('guidedDifferentSave').textContent=final?'Record result & finish plan':'Record result & recalculate';differentDialog.showModal();
+  }catch(e){showMessage(e.message);}
+}
+differentDialog.addEventListener('cancel',e=>{if(finishing)e.preventDefault();});
+async function recordDifferent(){
+  const c=differentContext;if(finishing||!c||!planIsReady()||current!==c.plan||index!==c.index||currentFarm()!==c.farm)return;
+  const error=el('guidedDifferentError'),text=el('guidedDifferentName').value.trim();let shared=false;
+  try{
+    if(!text)throw Error('Enter the exact name of the animal you received.');
+    let result=data.animals.find(a=>a.name.toLowerCase()===text.toLowerCase()&&validResultTier(a.tier,c.t));
+    PetlingsQuickMerge.apply(data.inventory,c.parents,result?.id||'__validation_only__',1);
+    if(!result){
+      if(!isAdmin||!el('guidedDifferentNew').checked)throw Error('No matching animal in this farm and result tier. Check the name.'+(isAdmin?' Or select Add this new species.':''));
+      const actualTier=Number(el('guidedDifferentTier').value);if(!validResultTier(actualTier,c.t))throw Error('Choose the actual tier.');
+      if(!mustAdmin())return;
+      finishing=true;shared=true;el('guidedDifferentSave').disabled=true;
+      result=await saveAdminResult(c.parents,c.t,'__unknown__',text,actualTier,false);
+    }
+    if(!planIsReady()||current!==c.plan||index!==c.index||currentFarm()!==c.farm)throw Error('The plan changed. No inventory was consumed.');
+    const after=PetlingsQuickMerge.apply(data.inventory,c.parents,result.id,1);
+    if(c.final){commitFinish(result,after);differentDialog.close();return;}
+    const before=data.inventory,was=result.discovered,request={...requestForPlan};
+    data.inventory=after;result.discovered=true;
+    try{persist();}catch(e){data.inventory=before;result.discovered=was;throw e;}
+    // The actual merge and earlier real merges stay committed; do not reverse them on replan.
+    discardPlan();requestForPlan=request;planFarm=c.farm;el('guidedMode').value='inventory';
+    differentDialog.close();finishing=false;renderAll();
+    let next;try{next=PetlingsGuidedEngine.plan(data.animals,data.recipes,data.inventory,request,'inventory');}catch(e){next={error:e.message};}
+    if(next.error){el('guidedOutput').innerHTML='<p class="notice">Actual result saved. Could not recalculate: '+safe(next.error)+'. Use Recalculate using latest inventory to retry.</p>';return;}
+    current=next;draw();toast('Actual result recorded. Remaining plan recalculated; earlier merges kept.');
+  }catch(e){error.textContent=e.message||'Could not record the result.';}
+  finally{if(shared){finishing=false;el('guidedDifferentSave').disabled=false;if(current)draw();}}
+}
+// Delegate on the dialog so the input exists when the handler is used.
+differentDialog.addEventListener('click',e=>{if(e.target.id==='guidedDifferentSave')return recordDifferent();});
+differentDialog.addEventListener('submit',e=>{if(finishing)e.preventDefault();});
+
 function undo(){
   if(finishing||!planIsReady())return;
   const last=history[history.length-1];if(!last)return;
@@ -278,7 +332,7 @@ function undo(){
   data.inventory=restored;history.pop();index=Math.max(0,index-1);persist();syncInventory();draw();
 }
 // Discover can open the guided planner without duplicating its calculation logic.
-window.PetlingsGuided={openCombination(parents){el('guidedType').value='combination';el('guidedType').dispatchEvent(new Event('change'));const t=animal(parents[0])?.tier;if(t)tier.value=String(t);fillParents(parents);document.querySelectorAll('.guided-parent').forEach((s,i)=>s.value=parents[i]||'');go();calculate({type:'combination',parents})},openAnimal(id){el('guidedType').value='animal';el('guidedType').dispatchEvent(new Event('change'));choose(id);go();calculate({type:'animal',target:id,quantity:1})}};
+window.PetlingsGuided={get summary(){if(!planIsReady())return null;return {target:requestForPlan?.target||null,parents:current.experiment?.parents||null,remaining:current.steps.length-index,missing:current.missing.reduce((n,m)=>n+m.count,0),mode:current.mode};},resume(){if(planIsReady())go();},openCombination(parents){el('guidedType').value='combination';el('guidedType').dispatchEvent(new Event('change'));const t=animal(parents[0])?.tier;if(t)tier.value=String(t);fillParents(parents);document.querySelectorAll('.guided-parent').forEach((s,i)=>s.value=parents[i]||'');go();calculate({type:'combination',parents})},openAnimal(id){el('guidedMode').value='inventory';el('guidedQty').value='1';el('guidedType').value='animal';el('guidedType').dispatchEvent(new Event('change'));choose(id);go();calculate({type:'animal',target:id,quantity:1})}};
 function go(){document.querySelector('#tabs button[data-tab="planner"]')?.click();panel.scrollIntoView({block:'start',behavior:'smooth'})}
 // Keep the planner stable when inventory changes, but refresh tier choices after shared data loads.
 const oldRender=renderAll;renderAll=function(){oldRender();fillTiers();if(planIsReady())draw()};fillTiers();
