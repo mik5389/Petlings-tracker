@@ -18,7 +18,9 @@
   const count=document.getElementById('inventoryOwnedCount');
   const reset=document.getElementById('inventoryReset');
   function quantity(id){return Math.max(0,Math.floor(Number(data.inventory[id])||0));}
+  const farmName=()=>({main:'Land Farm',sea:'Sea Farm',space:'Space Farm',sky:'Sky Farm'}[window.PetlingsFarms?.current]||'current farm');
   function updateCount(){
+    reset.textContent='Reset '+farmName()+' inventory';
     const owned=data.animals.filter(a=>quantity(a.id)>0);
     count.textContent=owned.length+' animal types owned · '+owned.reduce((n,a)=>n+quantity(a.id),0)+' total animals';
   }
@@ -53,18 +55,23 @@
   });
   [search,tier,display].forEach(el=>el.addEventListener(el===search?'input':'change',draw));
   reset.addEventListener('click',()=>{
-    if(!confirm('Set every inventory quantity to 0 on this device? Your shared animals, recipes and discovery progress will NOT be deleted.'))return;
+    if(!remoteReady||changingFarm){toast('Wait for this farm to finish loading.');return;}
+    const farm=farmName();
+    if(!confirm('Reset inventory quantities to 0 for '+farm+' only? Other farms, shared recipes and discoveries will be kept. Any active merge checklist for this farm will be closed. If sync is enabled, the reset will sync to your account.'))return;
+    // Explicit zeros prevent old local inventory values from reappearing on reload.
     data.inventory={};
+    for(const a of data.animals)data.inventory[a.id]=0;
     // Preserve tried/discovered status; use existing personal storage format.
     if(typeof personalSave==='function')personalSave();
     else localStorage.setItem(KEY,JSON.stringify(data));
+    document.dispatchEvent(new CustomEvent('petlings:inventory-reset',{detail:{farm:window.PetlingsFarms?.current}}));
     renderInventory();
     renderInventoryCombos();
     const summary=document.getElementById('futureSummary');
     const future=document.getElementById('futureCombos');
     if(summary)summary.textContent='Inventory reset. Calculate again to refresh plans.';
     if(future)future.innerHTML='';
-    toast('Inventory reset to 0');
+    toast(farm+' inventory reset to 0. Other farms kept.');
   });
   draw();
 })();

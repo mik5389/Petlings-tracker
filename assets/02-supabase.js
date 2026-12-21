@@ -10,7 +10,7 @@ let activeFarm=['main','sea','space','sky'].includes(localStorage.getItem('petli
 let changingFarm=false;
 function farmPersonalKey(){return activeFarm==='sea'?seaKey:activeFarm==='space'?spaceKey:activeFarm==='sky'?skyKey:personalKey}
 function farmProgress(){return {inventory:{...data.inventory},tried:[...data.tried],discovered:Object.fromEntries(data.animals.map(a=>[a.id,!!a.discovered]))}}
-function saveCurrentFarm(){localStorage.setItem(farmPersonalKey(),JSON.stringify(farmProgress()))}
+function saveCurrentFarm(){if(!remoteReady||changingFarm)return;localStorage.setItem(farmPersonalKey(),JSON.stringify(farmProgress()))}
 
 const banner=document.createElement('div');banner.className='panel';banner.id='sharedStatus';banner.textContent='Connecting to shared encyclopedia…';document.querySelector('main').insertBefore(banner,document.querySelector('main nav'));
 const adminArea=document.createElement('div');adminArea.className='panel';adminArea.innerHTML='<strong>Shared encyclopedia</strong><p id="accountStatus" class="muted">Checking your account…</p><button id="signIn" class="secondary">Sign in with GitHub</button> <button id="signOut" class="secondary" hidden>Sign out</button> <button id="refreshShared" class="secondary">Refresh shared recipes</button>';
@@ -59,7 +59,8 @@ const [allAnimals,allRecipes]=await Promise.all([query('animals','select'),query
 const animals=allAnimals.filter(a=>(a.farm||'main')===activeFarm);
 const recipes=allRecipes.filter(r=>(r.farm||'main')===activeFarm);
 const savedPersonal=JSON.parse(localStorage.getItem(farmPersonalKey())||'null');
-const oldAnimals=changingFarm?[]:data.animals,oldInventory=changingFarm?{}:data.inventory,oldTried=changingFarm?[]:data.tried;
+const useLegacy=!changingFarm&&activeFarm==='main'&&!savedPersonal;
+const oldAnimals=useLegacy?data.animals:[],oldInventory=useLegacy?data.inventory:{},oldTried=useLegacy?data.tried:[];
 const mapOld=new Map(oldAnimals.map(a=>[a.name.toLowerCase()+'|'+a.tier,a]));
 const newAnimals=animals.map(a=>{const old=mapOld.get(a.name.toLowerCase()+'|'+a.tier);return {id:idOf(a.id),name:a.name,tier:a.tier,discovered:savedPersonal?.discovered?.[idOf(a.id)]??old?.discovered??false}});
 const remap={};for(let a of newAnimals){let old=mapOld.get(a.name.toLowerCase()+'|'+a.tier);if(old)remap[old.id]=a.id}
@@ -95,26 +96,40 @@ const originalSetInventory=setInventory;setInventory=function(id,v){originalSetI
 const originalToggle=toggleDiscovered;toggleDiscovered=function(id){originalToggle(id)};
 // Never allow a local backup to overwrite shared records.
 importData=function(){alert('Shared animals and recipes are managed online. Personal inventory stays on this device. Backup import from the older tracker is not supported in this version.')};
-resetData=function(){if(confirm('Erase only your personal inventory and tried combinations on this device?')){data.inventory={};data.tried=[];data.animals.forEach(a=>a.discovered=false);personalSave();renderAll()}};
+resetData=function(){
+ if(!remoteReady||changingFarm){toast('Wait for this farm to finish loading.');return;}
+ const farm=({main:'Land Farm',sea:'Sea Farm',space:'Space Farm',sky:'Sky Farm'})[activeFarm];
+ if(!confirm('Erase your personal inventory, discoveries and tried combinations for '+farm+' only? Other farms and shared recipes will be kept. If sync is enabled, this change will sync to your account.'))return;
+ data.inventory={};for(const a of data.animals)data.inventory[a.id]=0;
+ data.tried=[];data.animals.forEach(a=>a.discovered=false);personalSave();
+ document.dispatchEvent(new CustomEvent('petlings:inventory-reset',{detail:{farm:activeFarm}}));renderAll();
+};
 exportData=function(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='petlings-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 // Disable editing UI for visitors; discovery and inventory remain editable.
 const originalRenderAll=renderAll;renderAll=function(){originalRenderAll();document.querySelectorAll('#animals > .panel:first-child input,#animals > .panel:first-child select,#animals > .panel:first-child button,#recipes > .panel:nth-child(-n+2) input,#recipes > .panel:nth-child(-n+2) select,#recipes > .panel:nth-child(-n+2) textarea,#recipes > .panel:nth-child(-n+2) button').forEach(el=>{el.disabled=!isAdmin});};
 $('backup').querySelector('.muted').textContent='Download a copy of your personal inventory and the current shared encyclopedia. Shared recipes cannot be restored from a local backup.';
 $('backup').querySelector('label[style]').style.display='none';
-$('backup').querySelector('.danger').textContent='Erase my personal inventory and progress';
+$('backup').querySelector('.danger').textContent='Erase current farm’s personal progress';
 refreshAuth().then(loadShared);
 
 // Farm switching uses one shared encyclopedia and independent personal state.
 async function petlingsSwitchFarm(next){
  if(!['main','sea','space','sky'].includes(next)||next===activeFarm)return;
- if(!remoteReady){toast('Wait for the encyclopedia to load.');return}
+ if(!remoteReady||changingFarm){toast('Wait for the encyclopedia to load.');return}
  saveCurrentFarm();
- changingFarm=true;activeFarm=next;localStorage.setItem('petlings-active-farm-v1',next);
+ const previousFarm=activeFarm,previousData=data;
+ changingFarm=true;remoteReady=false;activeFarm=next;
  try{
    data={animals:[],recipes:[],inventory:{},tried:[]};
    await loadShared();
    if(!remoteReady)throw Error('Farm data could not load.');
-   document.dispatchEvent(new CustomEvent('petlings:farm-changed',{detail:{farm:next}}));
- }catch(e){toast('Could not switch farm: '+e.message)}finally{changingFarm=false}
+   localStorage.setItem('petlings-active-farm-v1',next);
+ }catch(e){
+   activeFarm=previousFarm;data=previousData;remoteReady=true;
+   banner.textContent='Farm switch failed. Previous farm restored.';renderAll();
+   toast('Could not switch farm: '+e.message);return;
+ }finally{changingFarm=false}
+ saveCurrentFarm();
+ document.dispatchEvent(new CustomEvent('petlings:farm-changed',{detail:{farm:next}}));
 }
 window.PetlingsFarms={get current(){return activeFarm},switchTo:petlingsSwitchFarm,saveCurrent:saveCurrentFarm};
