@@ -284,15 +284,16 @@
   filter.addEventListener('change',changeView);
   // The shared spoiler control handles this checkbox after initialization.
   function updateMarkButton(){
-    const selected = data.animals.find(a=>a.name.toLocaleLowerCase()===markInput.value.trim().toLocaleLowerCase());
-    document.getElementById('discoveryMarkButton').textContent = selected?.discovered ? 'Mark undiscovered' : 'Mark discovered';
+    document.getElementById('discoveryMarkButton').textContent = 'Mark discovered';
   }
   markInput.addEventListener('input',()=>{updateMarkOptions();updateMarkButton();});
   document.getElementById('discoveryMarkButton').addEventListener('click',()=>{
     const text=markInput.value.trim().toLocaleLowerCase();
     const a=data.animals.find(a=>a.name.toLocaleLowerCase()===text);
     if (!a) {toast('Choose an existing animal name');return;}
-    setDiscovered(a.id, !a.discovered); markInput.value=''; updateMarkOptions();
+    if (!a.discovered) setDiscovered(a.id, true);
+    else toast('Animal already discovered');
+    markInput.value=''; updateMarkOptions(); updateMarkButton();
   });
   markInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('discoveryMarkButton').click();}});
   // When the user checks Discovered on the Animals page, refresh this checklist too.
