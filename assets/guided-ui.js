@@ -29,7 +29,7 @@ const safe=s=>esc(String(s));
 function persist(){if(typeof personalSave==='function')personalSave();else localStorage.setItem(KEY,JSON.stringify(data))}
 function syncInventory(){renderInventory();renderInventoryCombos();}
 function choose(id){selected=id;search.value=label(id);suggestions.hidden=true;search.setAttribute('aria-expanded','false')}
-function showSuggestions(){const q=search.value.trim().toLowerCase();matches=data.animals.filter(a=>a.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,45);active=-1;suggestions.replaceChildren();matches.forEach((a,i)=>{const b=document.createElement('button');b.type='button';b.textContent=a.name+' (Tier '+a.tier+')';b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>choose(a.id));suggestions.append(b)});suggestions.hidden=!matches.length;search.setAttribute('aria-expanded',String(!suggestions.hidden))}
+function showSuggestions(){const q=search.value.trim().toLowerCase();matches=data.animals.filter(a=>a.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,45);active=-1;suggestions.replaceChildren();matches.forEach((a,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML=PetlingsArt.suggestion(a.id,'(Tier '+a.tier+')');b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>choose(a.id));suggestions.append(b)});suggestions.hidden=!matches.length;search.setAttribute('aria-expanded',String(!suggestions.hidden))}
 search.addEventListener('input',()=>{selected='';showSuggestions()});search.addEventListener('focus',()=>{search.select();showSuggestions()});search.addEventListener('blur',()=>setTimeout(()=>suggestions.hidden=true,160));
 search.addEventListener('keydown',e=>{if(!['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key))return;e.preventDefault();if(e.key==='Escape'){suggestions.hidden=true;return}if(suggestions.hidden)showSuggestions();if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!matches.length)return;active=e.key==='ArrowDown'?(active+1)%matches.length:(active<0?matches.length-1:(active-1+matches.length)%matches.length);Array.from(suggestions.children).forEach((b,i)=>b.classList.toggle('active',i===active));suggestions.children[active]?.scrollIntoView({block:'nearest'})}else if(matches.length)choose(matches[active<0?0:active].id)});
 function fillTiers(){const old=tier.value;tier.innerHTML=Array.from({length:9},(_,i)=>'<option value="'+(i+1)+'">Tier '+(i+1)+' → '+(i+2)+'</option>').join('');if(old)tier.value=old;fillParents()}
@@ -88,13 +88,13 @@ function calculate(request){
 }
 el('guidedCalculate').addEventListener('click',()=>calculate(makeRequest()));
 el('guidedRecalculate').addEventListener('click',()=>calculate(makeRequest()));
-function draw(){const out=el('guidedOutput');if(!current||finishing)return;const steps=current.steps,done=index===steps.length;const missing=current.missing.map(m=>m.count+' × '+label(m.id));let html='<div class="guided-summary"><strong>'+index+' / '+steps.length+' preparation merges completed</strong><p class="muted">'+(current.mode==='scratch'?'From scratch':'Using your inventory at calculation time')+' · '+steps.length+' known merges</p>'+(missing.length?'<p class="notice"><strong>Additional Tier 1 animals needed:</strong> '+safe(missing.join(', '))+'. Add these to your inventory before completing dependent steps.</p>':'<p class="muted">No additional Tier 1 animals needed for the calculated path.</p>')+'</div>';
+function draw(){const out=el('guidedOutput');if(!current||finishing)return;const steps=current.steps,done=index===steps.length;const missing=current.missing.map(m=>m.count+' × '+label(m.id));let html='<div class="guided-summary"><strong>'+index+' / '+steps.length+' preparation merges completed</strong><p class="muted">'+(current.mode==='scratch'?'From scratch':'Using your inventory at calculation time')+' · '+steps.length+' known merges</p>'+(missing.length?'<p class="notice"><strong>Additional Tier 1 animals needed:</strong> '+current.missing.map(m=>m.count+' × '+PetlingsArt.pet(m.id)).join(', ')+'. Add these to your inventory before completing dependent steps.</p>':'<p class="muted">No additional Tier 1 animals needed for the calculated path.</p>')+'</div>';
 html+='<div class="guided-progress"><div style="width:'+(steps.length?Math.round(index/steps.length*100):100)+'%"></div></div><div class="guided-steps">';
-steps.forEach((s,i)=>{const state=i<index?'done':i===index?'current':'upcoming';html+='<div class="guided-step '+state+'"><span class="guided-step-number">'+(i+1)+'.</span><div><strong>'+safe(s.parents.map(label).join(' + '))+' → '+safe(label(s.result))+'</strong><div class="muted small">'+(state==='done'?'Completed':state==='current'?'Current merge':'Coming up')+'</div>'+(state==='current'?'<div class="guided-step-actions"><button id="guidedNext" type="button">'+(i===steps.length-1&&!current.experiment?'Complete merge &amp; finish plan':'Complete merge &amp; next step →')+'</button><button id="guidedUndo" type="button" class="secondary" '+(!history.length?'disabled':'')+'>Undo last merge</button><p id="guidedMessage" class="muted small" aria-live="polite"></p></div>':'')+'</div></div>'});html+='</div>';
+steps.forEach((s,i)=>{const state=i<index?'done':i===index?'current':'upcoming';html+='<div class="guided-step '+state+'"><span class="guided-step-number">'+(i+1)+'.</span><div><strong>'+PetlingsArt.combo(s.parents,s.result)+'</strong><div class="muted small">'+(state==='done'?'Completed':state==='current'?'Current merge':'Coming up')+'</div>'+(state==='current'?'<div class="guided-step-actions"><button id="guidedNext" type="button">'+(i===steps.length-1&&!current.experiment?'Complete merge &amp; finish plan':'Complete merge &amp; next step →')+'</button><button id="guidedUndo" type="button" class="secondary" '+(!history.length?'disabled':'')+'>Undo last merge</button><p id="guidedMessage" class="muted small" aria-live="polite"></p></div>':'')+'</div></div>'});html+='</div>';
 if(current.experiment){
   const parents=current.experiment.parents,parentTier=animal(parents[0])?.tier;
   const known=knownFinal(parents);
-  html+='<div class="notice"><strong>Final merge:</strong> '+safe(parents.map(label).join(' + '))+' → '+(known?safe(label(known.result)):'Undocumented result');
+  html+='<div class="notice"><strong>Final merge:</strong> '+PetlingsArt.combo(parents,known?.result||null)+(known?'':' → Undocumented result');
   if(done&&!known){
     const candidates=data.animals.filter(a=>validResultTier(a.tier,parentTier)).sort((a,b)=>a.tier-b.tier||a.name.localeCompare(b.name));
     if(finalChoice==='__unknown__'&&!isAdmin)finalChoice='';
@@ -163,7 +163,7 @@ function validateRow(row,farm,tier){return row&&Number.isSafeInteger(Number(row.
 function cacheAnimal(row){
   const id=idOf(row.id),existing=animal(id);
   if(existing){if(existing.tier!==Number(row.tier)||existing.name!==row.name)throw Error('The animal changed in the shared encyclopedia. Refresh before retrying.');return existing;}
-  const a={id,name:row.name,tier:Number(row.tier),discovered:false};data.animals.push(a);return a;
+  const a={id,name:row.name,tier:Number(row.tier),artwork_path:row.artwork_path||null,discovered:false};data.animals.push(a);return a;
 }
 function cacheRecipe(row){
   if(!data.recipes.some(r=>String(r.dbid)===String(row.id)))data.recipes.push({dbid:row.id,result:idOf(row.result_id),parents:row.parent_ids.map(idOf)});
@@ -272,4 +272,5 @@ window.PetlingsGuided={openCombination(parents){el('guidedType').value='combinat
 function go(){document.querySelector('#tabs button[data-tab="planner"]')?.click();panel.scrollIntoView({block:'start',behavior:'smooth'})}
 // Keep the planner stable when inventory changes, but refresh tier choices after shared data loads.
 const oldRender=renderAll;renderAll=function(){oldRender();fillTiers();if(planIsReady()&&current.experiment&&index===current.steps.length)draw()};fillTiers();
+document.addEventListener('petlings:artwork-changed',()=>{if(current&&!finishing)draw()});
 })();

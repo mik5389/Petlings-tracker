@@ -32,7 +32,7 @@ renderRecipes=function(){
     if(group.result.tier!==currentTier){currentTier=group.result.tier;html.push('<h3 class="recipe-tier-heading">Tier '+currentTier+'</h3>')}
     group.entries.sort((a,b)=>a.recipe.parents.map(name).join(' + ').localeCompare(b.recipe.parents.map(name).join(' + ')));
     const expanded=openGroups.has(group.result.id)?' open':'';
-    html.push('<details class="recipe-animal-group" data-animal="'+esc(group.result.id)+'"'+expanded+'><summary><strong>'+esc(group.result.name)+'</strong><span class="pill">'+group.entries.length+' recipe'+(group.entries.length===1?'':'s')+'</span></summary><div class="recipe-group-body">'+group.entries.map(({recipe,index})=>'<div class="item"><span>'+esc(recipe.parents.map(name).join(' + '))+'</span>'+(typeof isAdmin!=='undefined'&&isAdmin?'<button class="danger" onclick="removeRecipe('+index+')">Remove</button>':'')+'</div>').join('')+'</div></details>');
+    html.push('<details class="recipe-animal-group" data-animal="'+esc(group.result.id)+'"'+expanded+'><summary>'+PetlingsArt.pet(group.result.id)+'<span class="pill">'+group.entries.length+' recipe'+(group.entries.length===1?'':'s')+'</span></summary><div class="recipe-group-body">'+group.entries.map(({recipe,index})=>'<div class="item"><span>'+PetlingsArt.combo(recipe.parents,null,'tile')+'</span>'+(typeof isAdmin!=='undefined'&&isAdmin?'<button class="danger" onclick="removeRecipe('+index+')">Remove</button>':'')+'</div>').join('')+'</div></details>');
   }
   list.innerHTML=html.join('')||'<p class="muted">No recipes match. Turn on Show spoilers to browse recipes for undiscovered animals.</p>';
   // Count exactly the recipe rows displayed by the active tier/search filters.

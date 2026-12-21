@@ -62,7 +62,7 @@ const savedPersonal=JSON.parse(localStorage.getItem(farmPersonalKey())||'null');
 const useLegacy=!changingFarm&&activeFarm==='main'&&!savedPersonal;
 const oldAnimals=useLegacy?data.animals:[],oldInventory=useLegacy?data.inventory:{},oldTried=useLegacy?data.tried:[];
 const mapOld=new Map(oldAnimals.map(a=>[a.name.toLowerCase()+'|'+a.tier,a]));
-const newAnimals=animals.map(a=>{const old=mapOld.get(a.name.toLowerCase()+'|'+a.tier);return {id:idOf(a.id),name:a.name,tier:a.tier,discovered:savedPersonal?.discovered?.[idOf(a.id)]??old?.discovered??false}});
+const newAnimals=animals.map(a=>{const old=mapOld.get(a.name.toLowerCase()+'|'+a.tier);return {id:idOf(a.id),name:a.name,tier:a.tier,artwork_path:a.artwork_path||null,discovered:savedPersonal?.discovered?.[idOf(a.id)]??old?.discovered??false}});
 const remap={};for(let a of newAnimals){let old=mapOld.get(a.name.toLowerCase()+'|'+a.tier);if(old)remap[old.id]=a.id}
 const inventory={};for(let a of newAnimals)inventory[a.id]=savedPersonal?.inventory?.[a.id]??oldInventory[a.id]??Object.entries(remap).filter(([,v])=>v===a.id).reduce((sum,[k])=>sum+(oldInventory[k]||0),0);
 const tried=(savedPersonal?.tried||oldTried||[]).map(k=>k.split('|').map(id=>remap[id]||id).sort().join('|'));

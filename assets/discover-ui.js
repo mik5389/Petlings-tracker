@@ -118,12 +118,14 @@
         const readiness=Number.isFinite(missing)?(missing===0?(merges===0?'Ready to merge now':'Can breed with current inventory · '+merges+' merges'):'Missing '+missing+' Tier 1 animals · '+merges+' merges'):'No complete known breeding path';
         const note=(visible&&bestRecipe?'Best known recipe: '+bestRecipe.parents.map(name).join(' + ')+' · ':'')+readiness;
         const row=makeRow(title,note,visible?a.id:null,!visible);
+        if(visible){row.firstChild.innerHTML=PetlingsArt.pet(a.id,'tile')+' <span class="pill">Tier '+a.tier+'</span>';if(bestRecipe)row.children[1].innerHTML='Best known recipe: '+PetlingsArt.combo(bestRecipe.parents,null,'inline')+' · '+esc(readiness);}
+        else if(bestRecipe)row.firstChild.innerHTML=PetlingsArt.combo(bestRecipe.parents);
         list.append(row);
         if(bestRecipe)attachPlan(row,bestRecipe.parents);
         if(visible&&recipes.length>1){
           const details=document.createElement('details'),summary=document.createElement('summary');
           summary.textContent='See all '+recipes.length+' known recipes';details.append(summary);
-          for(const r of recipes){const line=document.createElement('div');line.className='small';line.textContent=r.parents.map(name).join(' + ');details.append(line);}
+          for(const r of recipes){const line=document.createElement('div');line.className='small';line.innerHTML=PetlingsArt.combo(r.parents,null,'inline');details.append(line);}
           row.append(details);
         }
       }
@@ -156,7 +158,7 @@
       for(const entry of ranked.slice(currentPage*pageSize,(currentPage+1)*pageSize)){
         const {parents,key,isTried,missing,merges}=entry;
         const note=(isTried?'Marked tried · ':'')+(Number.isFinite(missing)?'Missing '+missing+' Tier 1 animals · '+merges+' preparation merges':'No complete known path');
-        const row=makeRow(parents.map(name).join(' + '),note,null,false);
+        const row=makeRow(parents.map(name).join(' + '),note,null,false);row.firstChild.innerHTML=PetlingsArt.combo(parents);
         const btn=document.createElement('button');btn.type='button';btn.className='secondary';
         btn.textContent=isTried?'Mark not tried':'Mark tried';
         btn.addEventListener('click',()=>{toggleTried(key);renderDiscover();});
@@ -203,7 +205,7 @@
           const line=document.createElement('div');line.className='discovery-ready-row';
           const desc=document.createElement('div');
           const names=entry.parents.map(name).join(' + ');
-          const title=document.createElement('strong');title.textContent=names;desc.append(title);
+          const title=document.createElement('strong');title.innerHTML=PetlingsArt.combo(entry.parents);desc.append(title);
           const note=document.createElement('div');note.className='muted small';
           note.textContent=entry.error?'No complete known path':entry.direct?'Ready to merge now':entry.missing===0?'Can breed using current inventory · '+entry.merges+' preparation merges':'Missing '+entry.missing+' Tier 1 animals · '+entry.merges+' preparation merges';
           desc.append(note);line.append(desc);
@@ -298,4 +300,5 @@
   toggleDiscovered = function(id) { previousToggle(id); renderDiscover(); };
   // The existing renderAll / Supabase refresh pipeline invokes renderDiscover dynamically.
   renderDiscover();
+document.addEventListener('petlings:artwork-changed',()=>{rankingCache={key:null,entries:null};renderDiscover()});
 })();

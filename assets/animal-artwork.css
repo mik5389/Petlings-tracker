@@ -1,0 +1,25 @@
+.pet-art{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;min-width:0;max-width:100%;font-weight:650;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+.pet-art-image{object-fit:contain;display:block;flex:none;width:34px;height:34px;max-width:100%;background:transparent}
+.pet-art-card,.pet-art-tile{flex-direction:column;justify-content:center;text-align:center;gap:4px}
+.pet-art-card{width:100%;font-size:1.08rem}
+.pet-art-card .pet-art-image{width:112px;height:112px}
+.pet-art-tile{flex:0 1 auto;min-width:0;max-width:120px;font-size:.88rem}
+.pet-art-tile .pet-art-image{width:64px;height:64px}
+.pet-art-combo{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%;vertical-align:middle}
+.pet-art-symbol{font-size:1.15rem;font-weight:800;color:#8c6b43;flex:none}
+.pet-art-suffix{margin-left:4px;font-size:.9em}
+#animalList{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:stretch;max-height:none;overflow:visible}
+#animalList .pet-art-tier-heading{grid-column:1/-1;margin:12px 0 0;font-size:1.3rem}
+#animalList > .item.pet-art-collection{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;padding:10px;min-width:0;text-align:center}
+.pet-art-collection .pet-art-identity{display:flex;flex-direction:column;align-items:center;gap:4px}
+.pet-art-collection .pet-art-controls{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+.pet-art-collection button{font-size:.78rem;padding:7px 8px;min-height:34px;white-space:normal}
+.pet-art-collection .petlings-edit-button{margin:0}
+.pet-art-collection label{display:flex;align-items:center;justify-content:center;gap:4px}
+#inventoryList .pet-art-image{width:46px;height:46px}
+#petArtworkDialog{width:min(460px,calc(100vw - 24px));max-height:90vh;overflow:auto}
+#petArtworkPreview{display:flex;justify-content:center;margin:10px 0}
+#petArtworkPreview img{width:150px;height:150px;object-fit:contain;border:1px solid #c6a46a;border-radius:12px;background:#fffaf0}
+#guidedOutput .guided-step>div{flex:1}
+#guidedOutput .pet-art-combo{gap:5px}
+@media(max-width:520px){#animalList{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} .pet-art-card .pet-art-image{width:94px;height:94px}.pet-art-tile .pet-art-image{width:44px;height:44px}.pet-art-tile{max-width:76px;font-size:.78rem}.pet-art-combo{gap:4px}#inventoryList .pet-art-image{width:34px;height:34px}}

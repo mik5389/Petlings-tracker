@@ -68,7 +68,7 @@
     const visible=data.animals.filter(a=>a.name.toLowerCase().includes(q)&&(t==='all'||a.tier===Number(t)))
       .sort((a,b)=>a.tier-b.tier||a.name.localeCompare(b.name));
     list.querySelectorAll('.item').forEach((row,i)=>{
-      const a=visible[i];if(!a)return;
+      const a=animal(row.dataset.animalId);if(!a)return;
       const btn=document.createElement('button');
       btn.type='button';btn.className='secondary petlings-edit-button';
       btn.textContent='Edit tier';btn.setAttribute('aria-label','Edit tier for '+a.name);
