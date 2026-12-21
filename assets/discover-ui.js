@@ -16,8 +16,11 @@
   const statusKey = 'petlings-discovery-status-v1';
   const pageSize = 60;
   let currentPage = 0;
-  let rankingRun = 0;
-  let rankingCache = {key:null, entries:null};
+  const section=document.getElementById('discover');
+  const rankingCache=new Map();
+  let job=null;
+  function stopRanking(){if(job){job.worker?.terminate();clearTimeout(job.timer);job=null;}}
+  function visiblePage(){return !section.hidden&&remoteReady&&!changingFarm&&window.PetlingsFarms?.current!=='space';}
   try { reveal.checked = localStorage.getItem(revealKey) === 'true'; mode.value = localStorage.getItem(modeKey) || 'animals'; status.value = localStorage.getItem(statusKey) || 'undiscovered'; } catch (_) {}
   function parentCount(parentTier) { return parentTier >= 7 ? 3 : 2; }
   function persist() { if (typeof personalSave === 'function') personalSave(); else save(); }
@@ -55,39 +58,25 @@
     }));
   }
   function rankingKey(kind, extra) {
-    // Recalculate whenever inventory, recipes, animals, or the chosen filters change.
-    return JSON.stringify([kind, extra, data.inventory, data.recipes, data.animals.map(a=>[a.id,a.tier,a.discovered]), data.tried]);
+    return JSON.stringify([window.PetlingsFarms?.current,kind,extra,data.inventory,data.recipes,data.animals.map(a=>[a.id,a.name,a.tier,a.discovered]),data.tried]);
   }
-  function evaluateParents(parents) {
-    if (!window.PetlingsGuidedEngine) return {missing:Infinity,merges:Infinity,error:'Planner unavailable'};
-    try {
-      const result=window.PetlingsGuidedEngine.plan(data.animals,data.recipes,data.inventory,{type:'combination',parents},'inventory');
-      if(result.error)return {missing:Infinity,merges:Infinity,error:result.error};
-      return {missing:result.missing.reduce((n,x)=>n+x.count,0),merges:result.merges,error:null};
-    } catch(e) { return {missing:Infinity,merges:Infinity,error:String(e.message||e)}; }
-  }
-  const rankCompare=(a,b)=>a.missing-b.missing||a.merges-b.merges||a.sortName.localeCompare(b.sortName);
-  function calculateRanked(kind,key,items,calculate,finished) {
-    const token=++rankingRun;
-    if(rankingCache.key===key && rankingCache.entries){finished(rankingCache.entries);return;}
-    const results=[];let position=0;
-    stats.textContent='Ranking combinations using your current inventory… 0 / '+items.length;
-    pager.replaceChildren();
-    list.replaceChildren();
-    const progress=document.createElement('p');progress.className='muted';progress.textContent='Finding the easiest combinations…';list.append(progress);
-    function batch(){
-      if(token!==rankingRun)return;
-      const end=Math.min(position+3,items.length);
-      for(;position<end;position++)results.push(calculate(items[position]));
-      if(position<items.length){
-        stats.textContent='Ranking combinations using your current inventory… '+position+' / '+items.length;
-        setTimeout(batch,0);return;
-      }
-      results.sort(rankCompare);
-      rankingCache={key,entries:results};
-      finished(results);
-    }
-    setTimeout(batch,0);
+  const rankCompare=(a,b)=>PetlingsRanking.compare(a,b)||a.sortName.localeCompare(b.sortName);
+  function calculateRanked(key,items,groups,decorate,finished) {
+    const paint=(ranks,refining)=>{if(!visiblePage())return;finished(ranks.map((r,i)=>decorate(items[i],r)).sort(rankCompare),refining);};
+    if(rankingCache.has(key)){stopRanking();paint(rankingCache.get(key),false);return;}
+    if(job?.key===key){job.paint=paint;if(job.ranks)paint(job.ranks,true);return;}
+    stopRanking();
+    if(!items.length){paint([],false);return;}
+    stats.textContent='Estimating the easiest combinations using your inventory…';pager.replaceChildren();list.replaceChildren();
+    const snapshot={animals:data.animals.map(({id,name,tier,discovered})=>({id,name,tier,discovered})),recipes:data.recipes,inventory:{...data.inventory},groups,kind:'discover'};
+    const current={key,paint,ranks:null,worker:null,timer:null};job=current;
+    function finish(ranks){if(job!==current)return;rankingCache.set(key,ranks);if(rankingCache.size>6)rankingCache.delete(rankingCache.keys().next().value);const draw=current.paint;stopRanking();draw(ranks,false);}
+    function fallback(){if(job!==current)return;try{finish(current.ranks||PetlingsRanking.rank(snapshot.animals,snapshot.recipes,snapshot.inventory,groups));}catch(e){stopRanking();stats.textContent='Could not rank combinations: '+e.message;}}
+    if(!window.Worker){fallback();return;}
+    try{const w=new Worker('assets/home-recommendation-worker.js?v=rankfast1');current.worker=w;
+      w.onmessage=e=>{if(job!==current||!visiblePage())return;const result=e.data;if(result.error){fallback();return;}current.ranks=result.ranks;if(result.done)finish(result.ranks);else current.paint(result.ranks,true);};
+      w.onerror=fallback;current.timer=setTimeout(fallback,8000);w.postMessage(snapshot);
+    }catch(_){fallback();}
   }
   function renderPersonal() {
     const t=Number(tier.value||1),targetTier=t+1;
@@ -98,24 +87,17 @@
     for(const r of data.recipes){if(!recipesByResult.has(r.result))recipesByResult.set(r.result,[]);recipesByResult.get(r.result).push(r);}
     const entries=candidates.map(a=>({a,recipes:recipesByResult.get(a.id)||[]}));
     const key=rankingKey('personal',[t,status.value]);
-    calculateRanked('personal',key,entries,entry=>{
-      let best={missing:Infinity,merges:Infinity},bestRecipe=null;
-      for(const recipe of entry.recipes){
-        const rank=evaluateParents(recipe.parents);
-        if(rank.missing<best.missing||(rank.missing===best.missing&&rank.merges<best.merges)){best=rank;bestRecipe=recipe;}
-        if(best.missing===0&&best.merges===0)break;
-      }
-      return {...entry,...best,bestRecipe,sortName:entry.a.name};
-    },ranked=>{
+    const groups=entries.map(entry=>entry.recipes.map(r=>({type:'combination',parents:r.parents})));
+    calculateRanked(key,entries,groups,(entry,rank)=>({...entry,...rank,bestRecipe:entry.recipes[rank.choice]||null,sortName:entry.a.name}),(ranked,refining)=>{
       list.replaceChildren();
       const selectedLabel=status.value==='all'?'All animals':status.value==='discovered'?'Discovered':'Undiscovered';
-      stats.textContent=selectedLabel+': '+ranked.length+' shown · Tier '+targetTier+' · '+discoveredCount+' discovered · '+(allInTier.length-discoveredCount)+' undiscovered · ranked by missing Tier 1 animals, then merges.';
+      stats.textContent=selectedLabel+': '+ranked.length+' shown · Tier '+targetTier+' · '+discoveredCount+' discovered · '+(allInTier.length-discoveredCount)+' undiscovered · estimated missing Tier 1 animals, then merges.'+(refining?' Refining top options…':'');
       currentPage=Math.min(currentPage,Math.max(0,Math.ceil(ranked.length/pageSize)-1));
       for(const entry of ranked.slice(currentPage*pageSize,(currentPage+1)*pageSize)){
         const {a,recipes,bestRecipe,missing,merges}=entry;
         const visible=PetlingsArt.visible(a);
         const title=visible?a.name+' (Tier '+a.tier+')':bestRecipe?bestRecipe.parents.map(name).join(' + '):'Undocumented animal';
-        const readiness=Number.isFinite(missing)?(missing===0?(merges===0?'Ready to merge now':'Can breed with current inventory · '+merges+' merges'):'Missing '+missing+' Tier 1 animals · '+merges+' merges'):'No complete known breeding path';
+        const readiness=Number.isFinite(missing)?(missing===0?(merges===0?'Ready to merge now':'Can merge with current inventory · '+merges+' merges'):'Estimated missing '+missing+' Tier 1 animals · '+merges+' merges'):'No complete path found by quick ranking';
         const note=(visible&&bestRecipe?'Best known recipe: '+bestRecipe.parents.map(name).join(' + ')+' · ':'')+readiness;
         const row=makeRow(title,note,visible?a.id:null,!visible);
         if(visible){row.firstChild.innerHTML=PetlingsArt.pet(a.id,'tile')+' <span class="pill">Tier '+a.tier+'</span>';if(bestRecipe)row.children[1].innerHTML='Best known recipe: '+PetlingsArt.combo(bestRecipe.parents,null,'inline')+' · '+esc(readiness);}
@@ -125,7 +107,7 @@
         if(visible&&recipes.length>1){
           const details=document.createElement('details'),summary=document.createElement('summary');
           summary.textContent='See all '+recipes.length+' known recipes';details.append(summary);
-          for(const r of recipes){const line=document.createElement('div');line.className='small';line.innerHTML=PetlingsArt.combo(r.parents,null,'inline');details.append(line);}
+          details.addEventListener('toggle',()=>{if(!details.open||details.dataset.loaded)return;details.dataset.loaded='yes';for(const r of recipes){const line=document.createElement('div');line.className='small';line.innerHTML=PetlingsArt.combo(r.parents,null,'inline');details.append(line);}});
           row.append(details);
         }
       }
@@ -141,80 +123,34 @@
     }
   }
   function renderMissing() {
-    const t=Number(tier.value||1),ids=tierAnimals(t).map(a=>a.id);
-    const known=knownKeys(),tried=new Set(data.tried),wanted=filter.value;
+    const t=Number(tier.value||1),names=new Map(data.animals.map(a=>[a.id,a.name]));
+    const sort=(a,b)=>(names.get(a)||'Unknown').localeCompare(names.get(b)||'Unknown')||a.localeCompare(b);
+    const ids=tierAnimals(t).map(a=>a.id).sort(sort);
+    const known=new Set(data.recipes.map(r=>r.parents.slice().sort(sort).join('|'))),tried=new Set(data.tried),wanted=filter.value;
     const entries=[];
     for(const parents of allCombinations(ids,parentCount(t))){
-      const key=comboKey(parents);if(known.has(key))continue;
+      const key=parents.join('|');if(known.has(key))continue;
       const isTried=tried.has(key);
       if((wanted==='untried'&&isTried)||(wanted==='tried'&&!isTried))continue;
       entries.push({parents,key,isTried});
     }
     const key=rankingKey('missing',[t,wanted]);
-    calculateRanked('missing',key,entries,entry=>({...entry,...evaluateParents(entry.parents),sortName:entry.parents.map(name).join(' + ')}),ranked=>{
+    const groups=entries.map(entry=>[{type:'combination',parents:entry.parents}]);
+    calculateRanked(key,entries,groups,(entry,rank)=>({...entry,...rank,sortName:entry.parents.map(id=>names.get(id)||'Unknown').join(' + ')}),(ranked,refining)=>{
       list.replaceChildren();
-      stats.textContent=ranked.length+' undocumented combinations from Tier '+t+' parents · sorted by missing Tier 1 animals, then preparation merges. Results use your inventory.';
+      stats.textContent=ranked.length+' undocumented combinations from Tier '+t+' parents · sorted by estimated missing Tier 1 animals, then preparation merges.'+(refining?' Refining top options…':'');
       currentPage=Math.min(currentPage,Math.max(0,Math.ceil(ranked.length/pageSize)-1));
       for(const entry of ranked.slice(currentPage*pageSize,(currentPage+1)*pageSize)){
         const {parents,key,isTried,missing,merges}=entry;
-        const note=(isTried?'Marked tried · ':'')+(Number.isFinite(missing)?'Missing '+missing+' Tier 1 animals · '+merges+' preparation merges':'No complete known path');
+        const note=(isTried?'Marked tried · ':'')+(Number.isFinite(missing)?'Estimated missing '+missing+' Tier 1 animals · '+merges+' preparation merges':'No complete path found by quick ranking');
         const row=makeRow(parents.map(name).join(' + '),note,null,false);row.firstChild.innerHTML=PetlingsArt.combo(parents);
         const btn=document.createElement('button');btn.type='button';btn.className='secondary';
         btn.textContent=isTried?'Mark not tried':'Mark tried';
-        btn.addEventListener('click',()=>{toggleTried(key);renderDiscover();});
+        btn.addEventListener('click',()=>{toggleTried(key);});
         row.append(btn);list.append(row);attachPlan(row,parents);
       }
       if(!ranked.length)list.append(makeRow('No matching undocumented combinations.','Try another tier or filter.',null,false));
       renderPages(ranked.length);
-    });
-  }
-  // On-demand comparison. Work in small batches so large recipe collections do not freeze the page.
-  function attachReadiness(row, combinations) {
-    if (!window.PetlingsGuidedEngine || !combinations.length) return;
-    const button=document.createElement('button');button.type='button';button.className='secondary discovery-readiness-button';
-    button.textContent=combinations.length>1?'Compare breeding options':'Check inventory readiness';
-    const results=document.createElement('div');results.className='discovery-readiness-results';
-    row.append(button,results);
-    let run=0;
-    button.addEventListener('click',()=>{
-      const token=++run;
-      const inventoryAtStart=JSON.stringify(data.inventory);
-      const recipesAtStart=data.recipes;
-      const candidates=combinations.slice(0,120);
-      const evaluated=[];let pos=0;
-      button.disabled=true;
-      results.textContent='Checking breeding paths… 0 / '+candidates.length;
-      function chunk(){
-        if(token!==run||!row.isConnected)return;
-        if(JSON.stringify(data.inventory)!==inventoryAtStart || data.recipes!==recipesAtStart){button.disabled=false;results.textContent='Inventory or recipes changed. Click again for updated results.';return;}
-        const end=Math.min(pos+2,candidates.length);
-        for(;pos<end;pos++){
-          const parents=candidates[pos];
-          const direct=parents.every(id=>parents.filter(p=>p===id).length<=Number(data.inventory[id]||0));
-          const plan=window.PetlingsGuidedEngine.plan(data.animals,data.recipes,data.inventory,{type:'combination',parents},'inventory');
-          if(plan.error){evaluated.push({parents,error:plan.error,missing:Infinity,merges:Infinity,direct:false});continue;}
-          const missing=plan.missing.reduce((n,m)=>n+m.count,0);
-          evaluated.push({parents,missing,merges:plan.merges,direct});
-        }
-        if(pos<candidates.length){results.textContent='Checking breeding paths… '+pos+' / '+candidates.length;setTimeout(chunk,0);return;}
-        button.disabled=false;
-        evaluated.sort((a,b)=>a.missing-b.missing||a.merges-b.merges);
-        results.replaceChildren();
-        const intro=document.createElement('p');intro.className='muted small';intro.textContent='Best options first · '+evaluated.length+' checked'+(combinations.length>120?' (first 120 of '+combinations.length+' recipes)':'')+'.';results.append(intro);
-        for(const entry of evaluated.slice(0,10)){
-          const line=document.createElement('div');line.className='discovery-ready-row';
-          const desc=document.createElement('div');
-          const names=entry.parents.map(name).join(' + ');
-          const title=document.createElement('strong');title.innerHTML=PetlingsArt.combo(entry.parents);desc.append(title);
-          const note=document.createElement('div');note.className='muted small';
-          note.textContent=entry.error?'No complete known path':entry.direct?'Ready to merge now':entry.missing===0?'Can breed using current inventory · '+entry.merges+' preparation merges':'Missing '+entry.missing+' Tier 1 animals · '+entry.merges+' preparation merges';
-          desc.append(note);line.append(desc);
-          const go=document.createElement('button');go.type='button';go.className='secondary';go.textContent='Plan this';
-          go.onclick=()=>window.PetlingsGuided?.openCombination([...entry.parents]);line.append(go);results.append(line);
-        }
-        if(evaluated.length>10){const note=document.createElement('p');note.className='muted small';note.textContent='Showing the 10 easiest options.';results.append(note)}
-      }
-      setTimeout(chunk,0);
     });
   }
   function attachPlan(row,parents){
@@ -263,8 +199,8 @@
     mode.hidden = !admin;
   }
   renderDiscover = function () {
-    ++rankingRun;
     enforceDiscoveryAccess();
+    if(!visiblePage()){stopRanking();return;}
     const isPersonal = mode.value === 'animals';
     document.getElementById('discoveryPersonalControls').hidden = !isPersonal;
     document.getElementById('discoveryMissingControls').hidden = isPersonal;
@@ -280,7 +216,6 @@
     renderDiscover();
   }
   status.addEventListener('change', onStatusChange);
-  status.addEventListener('input', onStatusChange);
   filter.addEventListener('change',changeView);
   // The shared spoiler control handles this checkbox after initialization.
   function updateMarkButton(){
@@ -297,9 +232,9 @@
   });
   markInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('discoveryMarkButton').click();}});
   // When the user checks Discovered on the Animals page, refresh this checklist too.
-  const previousToggle = toggleDiscovered;
-  toggleDiscovered = function(id) { previousToggle(id); renderDiscover(); };
   // The existing renderAll / Supabase refresh pipeline invokes renderDiscover dynamically.
   renderDiscover();
-document.addEventListener('petlings:artwork-changed',()=>{rankingCache={key:null,entries:null};renderDiscover()});
+document.addEventListener('petlings:artwork-changed',()=>renderDiscover());
+  document.addEventListener('petlings:farm-changed',()=>{stopRanking();currentPage=0;renderDiscover();});
+  document.getElementById('tabs').addEventListener('click',()=>{if(section.hidden)stopRanking();});
 })();

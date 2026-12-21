@@ -9,7 +9,7 @@
  const farm=()=>window.PetlingsFarms.current;
  let worker=null,timer=null,job=null,lastData=null,lastKey='',state=null,paintKey='',planPaintKey='',pendingInstall=null;
  function stop(){if(worker)worker.terminate();worker=null;clearTimeout(timer);timer=null;job=null;}
- function snapshotKey(){return JSON.stringify([farm(),data.inventory,data.animals.map(a=>[a.id,a.discovered]),data.recipes.length]);}
+ function snapshotKey(){return JSON.stringify([farm(),data.inventory,data.animals.map(a=>[a.id,a.tier,a.discovered]),data.recipes]);}
  function progress(){const catalog=window.PetlingsFarms.catalog;if(!catalog||!remoteReady||changingFarm)return '<p class="muted">Loading collection progress…</p>';
   return Object.keys(names).map(f=>{const ids=catalog[f]||[],saved=read(keys[f]),known=f===farm()?data.animals.filter(a=>a.discovered).length:ids.filter(id=>saved?.discovered?.[id]===true).length,total=f==='space'?12:ids.length,pct=total?Math.min(100,100*known/total):0;
    return '<button type="button" class="secondary home-farm-card'+(f===farm()?' home-farm-active':'')+'" data-home-farm="'+f+'"><strong>'+names[f]+'</strong><span>'+known+' / '+total+' discovered</span><span class="home-meter"><span style="width:'+pct+'%"></span></span><span class="small">'+(total?pct.toFixed(1)+'%':'Not populated yet')+'</span></button>';}).join('');}
@@ -24,7 +24,7 @@
   if(!state){out.textContent='Finding a merge path using your inventory…';return;}
   const {best,checked=0,total=0,failed=0,done,limited,error}=state;
   if(error){out.textContent=error;return;}
-  const note=done?(limited?'Time limit reached; '+checked+' of '+total+' candidates checked.':checked+' candidates checked.'):'Checking '+checked+' of '+total+' candidates…';
+  const note=done?(limited?'Time limit reached; '+checked+' of '+total+' candidates checked.':checked+' candidates ranked.'):'Quick ranking complete; refining top options…';
   if(!best){out.innerHTML='<p class="muted">'+(done?(limited?'No merge path found before the time limit.':'No merge path found for an undiscovered animal.'):'Calculating…')+'</p><p class="muted small">'+note+'</p>';return;}
   out.innerHTML='<div class="home-recommend-row">'+PetlingsArt.pet(best.id,'tile')+'<div><strong>Tier '+Number(animal(best.id)?.tier||0)+'</strong><p>'+best.missing+' additional Tier 1 pets · '+best.merges+' merges</p></div></div><p class="muted small">'+note+(failed?' '+failed+' had no complete path or reached the search limit.':'')+' Bounded planner estimates, not a guaranteed optimum.</p>';
   start.hidden=!done;
@@ -35,9 +35,9 @@
   stop();lastData=data;lastKey=key;state=null;paintKey='';paint();
   if(!window.Worker){state={error:'Background calculation is not supported in this browser. Use Discover to find a merge path.'};paint();return;}
   const token={};job=token;
-  try{worker=new Worker('assets/home-recommendation-worker.js?v=home1');worker.onmessage=e=>{if(job!==token||lastData!==data||lastKey!==snapshotKey())return;state=e.data;if(state.done)stop();paint();};worker.onerror=()=>{if(job!==token)return;stop();state={error:'Could not calculate the recommendation. Try refreshing.'};paint();};
+  try{worker=new Worker('assets/home-recommendation-worker.js?v=rankfast1');worker.onmessage=e=>{if(job!==token||lastData!==data||lastKey!==snapshotKey())return;state=e.data;if(state.done)stop();paint();};worker.onerror=()=>{if(job!==token)return;stop();state={error:'Could not calculate the recommendation. Try refreshing.'};paint();};
    worker.postMessage({animals:data.animals.map(({id,tier,discovered,name})=>({id,tier,discovered,name})),recipes:data.recipes,inventory:data.inventory});
-   timer=setTimeout(()=>{if(job!==token)return;state={total:data.animals.filter(a=>!a.discovered&&a.tier>1).length,...(state||{}),done:true,limited:true};stop();paint();},45000);
+   timer=setTimeout(()=>{if(job!==token)return;state={total:data.animals.filter(a=>!a.discovered&&a.tier>1).length,...(state||{}),done:true,limited:true};stop();paint();},8000);
   }catch(_){stop();state={error:'Could not start background calculation.'};paint();}
  }
  home.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.homeGo)go(b.dataset.homeGo);if(b.dataset.homeFarm&&b.dataset.homeFarm!==farm()){const select=el('petlingsFarmSelect');if(select&&!select.disabled){select.value=b.dataset.homeFarm;select.dispatchEvent(new Event('change'));}}});
