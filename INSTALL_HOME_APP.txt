@@ -1,0 +1,37 @@
+PETLINGS HOME + ADAPTIVE MERGES + INSTALLABLE APP
+
+No Supabase migration. Keep all existing files that are not included here.
+
+1. Extract this ZIP. Upload every file in its root (index.html, manifest.webmanifest,
+   sw.js, offline.html) to the root of your Petlings GitHub repository.
+2. Upload every file in assets/ to the existing assets/ folder. Replace matching
+   files; add the new files. Upload the tests/ files to the existing tests/ folder.
+3. Commit together, wait for GitHub Pages, then open:
+   https://mik5389.github.io/Petlings-tracker/?v=home1
+
+Home shows each farm's discovery progress, current-session merge plan, and a
+recommendation for the selected merge farm. The recommendation runs in a worker,
+compares additional Tier 1 pets then merge count, and stops after 45 seconds if
+necessary. A partial result is labelled. It is a bounded estimate, not a proof
+of optimality. Space has no merge recommendation. About remains available.
+
+Adaptive merges: use Different result after a documented merge gives an unexpected
+pet. Enter its exact name (or select a visible pet). This records the actual result
+and recalculates the original animal/parent goal using current inventory. If the
+experimental final combination is completed, the actual result closes that plan.
+Admins may add a new species from the dialog; no unexpected result changes a
+confirmed recipe. Previously completed merges remain committed; undo history starts
+fresh after recalculation. A checklist is not persisted across reloads/farm switches.
+
+Install: on iOS Safari, Share > Add to Home Screen. On Android Chrome or desktop
+Chrome/Edge, use Install app if offered, or the browser's install menu. Installation
+availability varies. The app caches public static assets and up to 300 public artwork
+images, not Supabase API or authentication responses. Internet is still needed for
+shared data and cloud sync. Offline navigation displays a reconnect screen.
+A waiting update can be applied from Home; reload closes any open checklist.
+
+Testing: Node tests cover adaptive known and bonus outcomes, admin new species,
+invalid outcomes, worker ranking, Home presentation, manifest and cache allowlist.
+The three baseline failures (missing analytics SQL fixtures and pagination test
+expectation) remain. Chromium navigation was blocked by the test environment,
+so live browser installation, mobile appearance and Supabase integration need testing.
