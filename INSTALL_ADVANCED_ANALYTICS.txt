@@ -1,0 +1,26 @@
+PETLINGS - ADVANCED ANALYTICS (audience1)
+
+1. In the correct Petlings Supabase project, back up existing analytics tables if desired. Run 10_advanced_analytics.sql in SQL Editor. It checks that the existing analytics foundation is present, creates four new protected tables and new RPCs, and attempts to schedule daily retention cleanup. It does not replace the existing summary RPCs or alter gameplay tables.
+
+2. Verify retention before deploying the website. In SQL Editor run:
+   SELECT jobname, schedule, active FROM cron.job
+   WHERE jobname = 'petlings-analytics-retention-v2';
+   Expect one active job with schedule 17 3 * * *. If cron.job is missing or the job is absent/inactive, enable Supabase Cron and schedule the following SQL daily (03:17 UTC), then verify again:
+   SELECT public.petlings_analytics_prune_v2();
+   Do not enable the new audience tracking until the cleanup schedule is active. The admin report also runs cleanup, but that is not a substitute for scheduled retention.
+
+3. In GitHub, replace index.html and sw.js at the repository root. Upload everything in this ZIP's assets/ to the existing assets folder, replacing matching files. Upload the two included tests into the tests folder. Keep all other files. The SQL and this guide do not need to be uploaded to GitHub.
+
+4. Wait for GitHub Pages to publish. Open https://mik5389.github.io/Petlings-tracker/?v=audience1 . If the Home tab offers Update app & reload, finish your current merge checklist first, then click it. Sign in as administrator and open Analytics. All time is the default in the new report; date ranges use UTC calendar days. Original analytics and local performance are in the expandable section below.
+
+5. Test with a separate non-admin browser profile (not your excluded admin device): accept original optional feature analytics, then explicitly opt in to audience analytics. Navigate and interact for at least one minute, then refresh the admin report. Test the delete button in Backup > Privacy & Analytics; the recent linked data should disappear. Do not use fake traffic to inflate your statistics.
+
+Privacy and measurement:
+- Existing basic visits and original opt-in feature counts remain separate. No historical unique visitor count can be reconstructed.
+- New opt-in sessions are page instances, split at UTC midnight or after 30 minutes idle; reloads and multiple tabs may count separately. A browser token is not a person. Active time is a coarse estimate of visible activity within 60 seconds of input. Short visits, network failures, browser shutdown and cleared storage may cause undercounting.
+- Snapshots are batched about once a minute and on page hide where possible. No account ID, IP, URL, inventory, animal choice or individual event history is sent. The server stores a hash of the random browser token, not the raw token. Infrastructure request logging is separate. Administrators and excluded devices are not tracked by the new system.
+- Recent linked snapshots are retained for 90 UTC dates, then rolled into daily aggregate counts. A deletion request removes recent linked snapshots, not already aggregated totals or legacy anonymous events. A temporary hashed revocation marker prevents late snapshots from recreating deleted records. The deletion credential is stored in that browser; clearing storage before deletion prevents identifying the old records.
+- Returning and unique counts are limited to retained dates, and retention uses first observed browsers in that window, not necessarily first-ever visitors. Daily browser counts cannot be summed to obtain unique people. Plan completion/start is a ratio of events, not matched plan conversion. Sign-in history and individual visitor profiles are intentionally not collected.
+- Reports and CSV contain aggregate counts only. New tracking is not a legal compliance guarantee; review your public privacy notice and any applicable consent requirements before deploying, especially if you add ads later.
+
+Tests: JavaScript syntax and ZIP integrity checked. 57 of 60 existing + new Node tests passed; the same three pre-existing failures remain (two missing/obsolete analytics fixtures and a pagination expectation). A mocked Chromium test passed consent, no-consent, deletion, admin exclusion, dashboard navigation and CSV export. Live PostgreSQL migration and real Supabase integration were not executed here. If SQL fails, stop and send the exact error before uploading the website.
