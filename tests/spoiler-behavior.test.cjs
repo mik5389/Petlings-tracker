@@ -45,3 +45,7 @@ test('admin can record a newly discovered bonus animal without creating a false 
  get('guidedDifferentName').value='New Bonus';get('guidedDifferentNew').checked=true;get('guidedDifferentTier').value='3';await dialog.click({target:{id:'guidedDifferentSave'}});
  assert.equal(writes.length,1);assert.equal(writes[0].table,'animals');assert.equal(writes[0].body.farm,'main');assert.equal(data.inventory.a99,1);assert.equal(data.inventory.a1,6);assert.equal(data.animals.find(a=>a.id==='a99').discovered,true);assert.equal(c.PetlingsGuided.summary.target,'a3');
 });
+test('large checklist renders nearby steps by default and full list on demand',()=>{
+ const {c,get,run}=setup();c.PetlingsGuidedEngine={plan:()=>({steps:Array.from({length:150},()=>({parents:['a1','a1'],result:'a3'})),missing:[],mode:'inventory'})};run('guided-ui.js');c.PetlingsGuided.openAnimal('a3');
+ const out=get('guidedOutput');assert.match(out.innerHTML,/Showing steps 1–50 of 150/);assert.equal((out.innerHTML.match(/class="guided-step /g)||[]).length,50);assert.match(out.innerHTML,/guidedNext/);get('guidedToggleChecklist').onclick();assert.equal((out.innerHTML.match(/class="guided-step /g)||[]).length,150);get('guidedToggleChecklist').onclick();assert.equal((out.innerHTML.match(/class="guided-step /g)||[]).length,50);assert.equal(c.PetlingsGuided.summary.remaining,150);
+});
