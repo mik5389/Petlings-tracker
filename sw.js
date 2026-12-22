@@ -1,5 +1,5 @@
 /* Cache public app files and public artwork only. Never cache Supabase API/auth responses. */
-const VERSION='petlings-tracker-shell-copyright1',ART='petlings-tracker-public-art-v1';
+const VERSION='petlings-tracker-shell-officiallink1',ART='petlings-tracker-public-art-v1';
 let artWrites=0;
 const scope=self.registration.scope;
 const files=[
