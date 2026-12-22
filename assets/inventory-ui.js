@@ -37,9 +37,10 @@
   renderInventory=draw;
   const priorSet=setInventory;
   setInventory=function(id,v){
-    const before=quantity(id);
+    if(!remoteReady||changingFarm||!animal(id)){toast('Wait for this farm to finish loading.');return;}
+    const undoBefore=window.PetlingsUndo?.capture(),before=quantity(id);
     priorSet(id,Math.max(0,Math.min(999999,Math.floor(Number(v)||0))));
-    if(quantity(id)!==before)window.PetlingsAdvancedAnalytics?.record('inventory_adjustment');
+    if(quantity(id)!==before){window.PetlingsAdvancedAnalytics?.record('inventory_adjustment');window.PetlingsUndo?.commit(undoBefore,'Inventory quantity changed');}
     draw();
   };
   list.addEventListener('click',e=>{
@@ -60,13 +61,15 @@
     if(!remoteReady||changingFarm){toast('Wait for this farm to finish loading.');return;}
     const farm=farmName();
     if(!confirm('Reset inventory quantities to 0 for '+farm+' only? Other farms, shared recipes and discoveries will be kept. Any active merge checklist for this farm will be closed. If sync is enabled, the reset will sync to your account.'))return;
+    const undoBefore=window.PetlingsUndo?.capture();
     // Explicit zeros prevent old local inventory values from reappearing on reload.
     data.inventory={};
     for(const a of data.animals)data.inventory[a.id]=0;
     // Preserve tried/discovered status; use existing personal storage format.
+    document.dispatchEvent(new CustomEvent('petlings:inventory-reset',{detail:{farm:window.PetlingsFarms?.current}}));
     if(typeof personalSave==='function')personalSave();
     else localStorage.setItem(KEY,JSON.stringify(data));
-    document.dispatchEvent(new CustomEvent('petlings:inventory-reset',{detail:{farm:window.PetlingsFarms?.current}}));
+    window.PetlingsUndo?.commit(undoBefore,'Inventory reset');
     renderInventory();
     renderInventoryCombos();
     const summary=document.getElementById('futureSummary');

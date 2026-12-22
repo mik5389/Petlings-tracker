@@ -10,7 +10,7 @@ let activeFarm=['main','sea','space','sky'].includes(localStorage.getItem('petli
 let changingFarm=false;
 let farmCatalog=null;
 function farmPersonalKey(){return activeFarm==='sea'?seaKey:activeFarm==='space'?spaceKey:activeFarm==='sky'?skyKey:personalKey}
-function farmProgress(){return {inventory:{...data.inventory},tried:[...data.tried],discovered:Object.fromEntries(data.animals.map(a=>[a.id,!!a.discovered]))}}
+function farmProgress(){return {...(data.guidedPlan?{guidedPlan:data.guidedPlan}:{}),inventory:{...data.inventory},tried:[...data.tried],discovered:Object.fromEntries(data.animals.map(a=>[a.id,!!a.discovered]))}}
 function saveCurrentFarm(){if(!remoteReady||changingFarm)return;localStorage.setItem(farmPersonalKey(),JSON.stringify(farmProgress()))}
 
 const banner=document.createElement('div');banner.className='panel';banner.id='sharedStatus';banner.textContent='Connecting to shared encyclopedia…';document.querySelector('main').insertBefore(banner,document.querySelector('main nav'));
@@ -68,7 +68,7 @@ const newAnimals=animals.map(a=>{const old=mapOld.get(a.name.toLowerCase()+'|'+a
 const remap={};for(let a of newAnimals){let old=mapOld.get(a.name.toLowerCase()+'|'+a.tier);if(old)remap[old.id]=a.id}
 const inventory={};for(let a of newAnimals)inventory[a.id]=savedPersonal?.inventory?.[a.id]??oldInventory[a.id]??Object.entries(remap).filter(([,v])=>v===a.id).reduce((sum,[k])=>sum+(oldInventory[k]||0),0);
 const tried=(savedPersonal?.tried||oldTried||[]).map(k=>k.split('|').map(id=>remap[id]||id).sort().join('|'));
-data={animals:newAnimals,recipes:recipes.map(r=>({dbid:r.id,result:idOf(r.result_id),parents:r.parent_ids.map(idOf)})),inventory,tried};remoteReady=true;personalSave();renderAll();banner.textContent=`🩷 Shared encyclopedia connected: ${animals.length} animals and ${recipes.length} recipes. Your inventory stays on this device.`;
+data={animals:newAnimals,recipes:recipes.map(r=>({dbid:r.id,result:idOf(r.result_id),parents:r.parent_ids.map(idOf)})),inventory,tried,guidedPlan:savedPersonal?.guidedPlan||null};remoteReady=true;if(!changingFarm)document.dispatchEvent(new CustomEvent('petlings:progress-loaded'));personalSave();renderAll();banner.textContent=`🩷 Shared encyclopedia connected: ${animals.length} animals and ${recipes.length} recipes. Your inventory stays on this device.`;
 }catch(e){remoteReady=false;banner.textContent='Could not load shared database: '+e.message}}
 async function refreshAuth(){if(!api)return;try{const {data:session}=await api.auth.getUser();const user=session?.user;isAdmin=false;if(user){const {data:allowed,error}=await api.rpc('is_petlings_admin');if(error)throw error;isAdmin=allowed===true}$('accountStatus').textContent=isAdmin?'Signed in as administrator — you can edit shared recipes.':user?'Signed in, but this account is read-only.':'Visitors can view recipes. Sign in to edit as administrator.';$('signIn').hidden=!!user;$('signOut').hidden=!user;renderAll()}catch(e){$('accountStatus').textContent='Account check failed: '+e.message}}
 $('signIn').onclick=async()=>{const {error}=await api.auth.signInWithOAuth({provider:'github',options:{redirectTo:location.origin+location.pathname}});if(error)toast(error.message)};
@@ -95,16 +95,17 @@ const originalRenderAnimals=renderAnimals;renderAnimals=function(){originalRende
 const originalRenderRecipes=renderRecipes;renderRecipes=function(){originalRenderRecipes();if(!isAdmin)$('recipeList').querySelectorAll('button.danger').forEach(b=>b.remove())};
 // Personal discovery toggles are never written to the shared database.
 const originalSetInventory=setInventory;setInventory=function(id,v){originalSetInventory(id,v);personalSave()};
-const originalToggle=toggleDiscovered;toggleDiscovered=function(id){const before=animal(id)?.discovered;originalToggle(id);if(!before&&animal(id)?.discovered)window.PetlingsAdvancedAnalytics?.record('discovery_marked')};
+const originalToggle=toggleDiscovered;toggleDiscovered=function(id){if(!remoteReady||changingFarm||!animal(id))return;const undoBefore=window.PetlingsUndo?.capture(),before=animal(id)?.discovered;originalToggle(id);window.PetlingsUndo?.commit(undoBefore,'Discovery status changed');if(!before&&animal(id)?.discovered)window.PetlingsAdvancedAnalytics?.record('discovery_marked')};
 // Never allow a local backup to overwrite shared records.
 importData=function(){alert('Shared animals and recipes are managed online. Personal inventory stays on this device. Backup import from the older tracker is not supported in this version.')};
 resetData=function(){
  if(!remoteReady||changingFarm){toast('Wait for this farm to finish loading.');return;}
  const farm=({main:'Land Farm',sea:'Sea Farm',space:'Space Farm',sky:'Sky Farm'})[activeFarm];
  if(!confirm('Erase your personal inventory, discoveries and tried combinations for '+farm+' only? Other farms and shared recipes will be kept. If sync is enabled, this change will sync to your account.'))return;
+ const undoBefore=window.PetlingsUndo?.capture();
  data.inventory={};for(const a of data.animals)data.inventory[a.id]=0;
- data.tried=[];data.animals.forEach(a=>a.discovered=false);personalSave();
- document.dispatchEvent(new CustomEvent('petlings:inventory-reset',{detail:{farm:activeFarm}}));renderAll();
+ data.tried=[];data.animals.forEach(a=>a.discovered=false);
+ document.dispatchEvent(new CustomEvent('petlings:inventory-reset',{detail:{farm:activeFarm}}));personalSave();renderAll();window.PetlingsUndo?.commit(undoBefore,'Personal progress reset');
 };
 exportData=function(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='petlings-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 // Disable editing UI for visitors; discovery and inventory remain editable.

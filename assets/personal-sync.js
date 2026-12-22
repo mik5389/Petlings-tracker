@@ -5,7 +5,7 @@ if(!window.supabase || !api) return;
 const host=document.getElementById('backup')?.querySelector('.panel');
 if(!host)return;
 const panel=document.createElement('div');panel.className='panel';panel.id='personalSyncPanel';
-panel.innerHTML='<h2>Sync between devices</h2><p class="muted">Optional. Sign in with the same GitHub account on your phone and laptop. Your inventory, discoveries, and tried combinations stay private.</p><p id="syncStatus" class="muted" aria-live="polite">Checking account…</p><div class="inline"><button id="syncLogin" type="button" class="secondary">Sign in with GitHub</button><button id="syncEnable" type="button" hidden>Set up sync</button><button id="syncRefresh" type="button" class="secondary" hidden>Check for updates</button><button id="syncDisable" type="button" class="secondary" hidden>Stop syncing on this device</button></div>';
+panel.innerHTML='<h2>Sync between devices</h2><p class="muted">Optional. Sign in with the same GitHub account on your phone and laptop. Your inventory, discoveries, tried combinations and saved merge plans stay private.</p><p id="syncStatus" class="muted" aria-live="polite">Checking account…</p><div class="inline"><button id="syncLogin" type="button" class="secondary">Sign in with GitHub</button><button id="syncEnable" type="button" hidden>Set up sync</button><button id="syncRefresh" type="button" class="secondary" hidden>Check for updates</button><button id="syncDisable" type="button" class="secondary" hidden>Stop syncing on this device</button></div>';
 host.before(panel);
 const $sync=id=>document.getElementById(id);
 let enabled=false, revision=0, busy=false, dirty=false, timer=null, userId=null, paused=false;
@@ -20,7 +20,7 @@ function localSnapshot(){
   const space=read('petlings-personal-space-v1')||{inventory:{},tried:[],discovered:{}};
   const sky=read('petlings-personal-sky-v1')||{inventory:{},tried:[],discovered:{}};
   // Preserve the legacy root fields for older clients; new clients use farms.
-  return {...main,farms:{main,sea,space,sky}};
+  const {guidedPlan:ignored,...legacy}=main;return {...legacy,farms:{main,sea,space,sky}};
 }
 function applySnapshot(p){
   if(!p||typeof p!=='object')throw Error('Cloud progress is invalid.');
@@ -40,6 +40,8 @@ function applySnapshot(p){
     data.inventory=Object.fromEntries(data.animals.map(a=>[a.id,Math.max(0,Math.floor(Number(current.inventory[a.id])||0))]));
     data.tried=current.tried.filter(x=>typeof x==='string');
     data.animals.forEach(a=>a.discovered=current.discovered[a.id]===true);
+    data.guidedPlan=current.guidedPlan||null;
+    document.dispatchEvent(new CustomEvent('petlings:progress-loaded',{detail:{cloud:true}}));
     renderAll();
   }finally{paused=false}
 }
@@ -63,14 +65,14 @@ async function writeRemote(expected,payload){
 }
 async function flush(){
   if(!enabled||busy||!dirty||!navigator.onLine)return;
-  busy=true;
+  busy=true;let succeeded=false;
   const payload=localSnapshot();dirty=false;
   try{
-    revision=await writeRemote(revision,payload);
+    revision=await writeRemote(revision,payload);succeeded=true;
     localStorage.setItem(fingerprintKey,JSON.stringify(payload));
     status('Synced to your account.');
   }catch(e){dirty=true;status('Not synced: '+e.message)}
-  finally{busy=false;if(dirty&&enabled)status('Unsynced changes on this device. Use Check for updates to resolve or retry.');}
+  finally{busy=false;if(dirty&&enabled){if(succeeded)queue();else status('Unsynced changes on this device. Use Check for updates to resolve or retry.');}}
 }
 document.addEventListener('petlings:farm-changed',()=>{if(enabled){dirty=true;queue()}});
 function queue(){if(!enabled||paused)return;dirty=true;status('Saving changes…');clearTimeout(timer);timer=setTimeout(flush,900)}

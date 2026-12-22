@@ -26,7 +26,31 @@ const search=el('guidedSearch'),suggestions=el('guidedSuggestions'),tier=el('gui
 let selected='',matches=[],active=-1,current=null,index=0,history=[],requestForPlan=null,planFarm=null,finalChoice='',finalName='',finalTier=null,saveRecipe=true,finishing=false,identifyResult=false;
 const label=id=>PetlingsArt.displayName(id);
 const safe=s=>esc(String(s));
-function persist(){if(typeof personalSave==='function')personalSave();else localStorage.setItem(KEY,JSON.stringify(data))}
+let planInventory=null;
+const compactPlans=new WeakMap();
+function compactPlan(plan){if(!plan)return null;if(!compactPlans.has(plan))compactPlans.set(plan,{...plan,steps:plan.steps.map(s=>[s.result,...s.parents])});return compactPlans.get(plan);}
+function snapshotPlan(){return requestForPlan?{v:2,farm:planFarm,request:requestForPlan,plan:compactPlan(current),index,history:history.map(h=>h.wasDiscovered===false?0:1),inventory:planInventory}:null;}
+function expandHistory(steps,flags){return flags.map((flag,i)=>{const s=steps[i],delta={};for(const id of s.parents)delta[id]=(delta[id]||0)-1;delta[s.result]=(delta[s.result]||0)+1;return {delta,result:s.result,wasDiscovered:flag!==0};});}
+function persist(){data.guidedPlan=snapshotPlan();if(typeof personalSave==='function')personalSave();else localStorage.setItem(KEY,JSON.stringify(data))}
+function savePlan(){planInventory=inventoryFingerprint();persist();}
+function restorePlan(event){
+ if(finishing&&!event?.force)return;
+ const saved=data.guidedPlan;discardPlan();selected='';search.value='';suggestions.hidden=true;
+ if(!saved||saved.v!==2||saved.farm!==currentFarm()||currentFarm()==='space'||!saved.request)return;
+ const req=saved.request;if(!['animal','combination'].includes(req.type))return;const ids=req.type==='combination'?req.parents:[req.target];
+ if(!Array.isArray(ids)||!ids.length||ids.some(id=>!animal(id)))return;
+ requestForPlan=req;planFarm=saved.farm;planInventory=saved.inventory||null;
+ el('guidedMode').value=saved.plan?.mode||'inventory';el('guidedType').value=req.type;el('guidedType').dispatchEvent(new Event('change'));
+ if(req.type==='animal'){choose(req.target);el('guidedQty').value=String(req.quantity||1);}else{fillTiers();tier.value=String(animal(ids[0]).tier);fillParents(ids);}
+ const packed=saved.plan;const plan=packed&&Array.isArray(packed.steps)&&packed.steps.every(s=>Array.isArray(s)&&s.length>=3)?{...packed,steps:packed.steps.map(([result,...parents])=>({result,parents}))}:null;
+ if(plan&&Array.isArray(plan.steps)&&Array.isArray(plan.missing)&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<=plan.steps.length){
+  const known=new Set(data.recipes.map(r=>comboKey(r.parents)+'>'+r.result));
+  if(plan.steps.every(s=>animal(s.result)&&s.parents.every(id=>animal(id)))&&plan.steps.slice(saved.index).every(s=>known.has(comboKey(s.parents)+'>'+s.result))&&plan.missing.every(m=>animal(m.id))){current=plan;index=saved.index;history=Array.isArray(saved.history)&&saved.history.length===index?expandHistory(plan.steps,saved.history):[];}
+ }
+ if(!planner.hidden)drawSaved();
+}
+function drawSaved(){if(current)draw();else if(requestForPlan)el('guidedOutput').innerHTML='<p class="notice">Saved goal restored. Recalculate using latest inventory to rebuild the checklist.</p>';}
+
 function syncInventory(){renderInventory();renderInventoryCombos();}
 function choose(id){selected=id;search.value=label(id);suggestions.hidden=true;search.setAttribute('aria-expanded','false')}
 function showSuggestions(){const q=search.value.trim().toLowerCase();matches=data.animals.filter(a=>PetlingsArt.visible(a)&&a.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,45);active=-1;suggestions.replaceChildren();matches.forEach((a,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML=PetlingsArt.suggestion(a.id,'(Tier '+a.tier+')');b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>choose(a.id));suggestions.append(b)});suggestions.hidden=!matches.length;search.setAttribute('aria-expanded',String(!suggestions.hidden))}
@@ -57,15 +81,16 @@ function reverseHistory(inv){
   return next;
 }
 let showFullChecklist=false;
-function discardPlan(){showFullChecklist=false;current=null;index=0;history=[];requestForPlan=null;planFarm=null;finalChoice='';finalName='';finalTier=null;saveRecipe=true;identifyResult=false;el('guidedOutput').replaceChildren()}
+function discardPlan(){planInventory=null;showFullChecklist=false;current=null;index=0;history=[];requestForPlan=null;planFarm=null;finalChoice='';finalName='';finalTier=null;saveRecipe=true;identifyResult=false;el('guidedOutput').replaceChildren()}
 function currentFarm(){return window.PetlingsFarms?.current||'main'}
 function planIsReady(){return current&&planFarm===currentFarm()&&remoteReady&&!changingFarm}
 function showMessage(text){const message=el('guidedMessage');if(message)message.textContent=text;else toast(text)}
-document.addEventListener('petlings:inventory-reset',()=>discardPlan());
-document.addEventListener('petlings:farm-changed',()=>{discardPlan();selected='';search.value='';suggestions.hidden=true;});
+document.addEventListener('petlings:inventory-reset',()=>{discardPlan();data.guidedPlan=null;});
+document.addEventListener('petlings:farm-changed',restorePlan);
+document.addEventListener('petlings:progress-loaded',restorePlan);
 function clearPlan(){
   if(finishing)return;
-  if(!current){discardPlan();return;}
+  if(!current){discardPlan();persist();return;}
   if(!planIsReady()){toast('Wait for this farm to finish loading.');return;}
   if(!confirm('Clear this breeding plan and reverse its recorded merges? Animals hatched or added separately will be kept.'))return;
   const restored=reverseHistory(data.inventory);
@@ -73,7 +98,7 @@ function clearPlan(){
     alert('Some animals produced by this plan are no longer in inventory. The plan cannot safely undo all merges. Nothing was changed.');
     return;
   }
-  data.inventory=restored;persist();syncInventory();discardPlan();toast('Plan cleared. Guided merges reversed; other inventory changes kept.');
+  const undoBefore=window.PetlingsUndo?.capture();data.inventory=restored;discardPlan();persist();syncInventory();window.PetlingsUndo?.commit(undoBefore,'Plan cleared and merges reversed');toast('Plan cleared. Guided merges reversed; other inventory changes kept.');
 }
 el('guidedClear').addEventListener('click',clearPlan);
 function makeRequest(){if(el('guidedType').value==='combination')return {type:'combination',parents:[...document.querySelectorAll('.guided-parent')].map(s=>s.value)};return {type:'animal',target:selected,quantity:Number(el('guidedQty').value)}}
@@ -87,11 +112,12 @@ function calculate(request,analyticsReason='plan_started'){
   const result=PetlingsGuidedEngine.plan(data.animals,data.recipes,data.inventory,request,el('guidedMode').value);
   if(typeof performance!=='undefined')window.PetlingsAdvancedAnalytics?.measure('plan',performance.now()-analyticsStart);
   if(result.error){el('guidedOutput').innerHTML='<p class="notice">'+safe(result.error)+'</p>';return;}
-  discardPlan();current=result;requestForPlan={...request};planFarm=currentFarm();window.PetlingsAdvancedAnalytics?.record(analyticsReason);draw();
+  discardPlan();current=result;requestForPlan={...request};planFarm=currentFarm();savePlan();window.PetlingsAdvancedAnalytics?.record(analyticsReason);draw();
 }
 el('guidedCalculate').addEventListener('click',()=>calculate(makeRequest()));
 el('guidedRecalculate').addEventListener('click',()=>calculate(requestForPlan||makeRequest(),'plan_recalculated'));
 function draw(){const out=el('guidedOutput');if(!current||finishing)return;const steps=current.steps,done=index===steps.length;const missing=current.missing.map(m=>m.count+' × '+label(m.id));let html='<div class="guided-summary"><strong>'+index+' / '+steps.length+' preparation merges completed</strong><p class="muted">'+(current.mode==='scratch'?'From scratch':'Using your inventory at calculation time')+' · '+steps.length+' known merges</p>'+(missing.length?'<p class="notice"><strong>Additional Tier 1 animals needed:</strong> '+current.missing.map(m=>m.count+' × '+PetlingsArt.pet(m.id)).join(', ')+'. Add these to your inventory before completing dependent steps.</p>':'<p class="muted">No additional Tier 1 animals needed for the calculated path.</p>')+'</div>';
+if(planInventory!==null&&planInventory!==inventoryFingerprint())html+='<p class="notice">Inventory has changed since this checklist was saved. Recalculate using latest inventory for a fresh route, or continue if you have the required parents.</p>';
 html+='<div class="guided-progress"><div style="width:'+(steps.length?Math.round(index/steps.length*100):100)+'%"></div></div>';
 const compact=steps.length>60&&!showFullChecklist,first=compact?Math.max(0,index-10):0,last=compact?Math.min(steps.length,index+50):steps.length;
 if(steps.length>60)html+='<div class="inline"><span class="muted small">'+(compact?'Showing steps '+(first+1)+'–'+last+' of '+steps.length:'Showing all '+steps.length+' steps')+'</span><button id="guidedToggleChecklist" type="button" class="secondary">'+(compact?'Show full checklist':'Show nearby steps')+'</button></div>';
@@ -161,11 +187,11 @@ function targetResult(after){
   return result;
 }
 function commitFinish(result,after,merged=false){
-  const before=data.inventory,wasDiscovered=result.discovered;
-  data.inventory=after;result.discovered=true;
-  try{persist();}catch(e){data.inventory=before;result.discovered=wasDiscovered;throw e;}
+  const undoBefore=window.PetlingsUndo?.capture(),before=data.inventory,wasDiscovered=result.discovered,oldPlan=snapshotPlan();
+  data.inventory=after;result.discovered=true;discardPlan();
+  try{persist();}catch(e){data.inventory=before;result.discovered=wasDiscovered;data.guidedPlan=oldPlan;restorePlan({force:true});throw e;}
   window.PetlingsAdvancedAnalytics?.record('plan_completed');if(merged)window.PetlingsAdvancedAnalytics?.record('merge_step');
-  discardPlan();renderAll();
+  renderAll();window.PetlingsUndo?.commit(undoBefore,'Plan completed');
   toast(wasDiscovered?'Plan complete. Inventory updated.':'Plan complete! '+result.name+' marked discovered.');
 }
 // A modal prevents switching farms or editing inventory while shared writes are pending.
@@ -269,10 +295,10 @@ function complete(){
       const change=Number(after[id]||0)-Number(before[id]||0);
       if(change)delta[id]=change;
     }
-    const result=animal(s.result),wasDiscovered=result?.discovered;
-    data.inventory=after;if(result)result.discovered=true;
-    try{persist();}catch(e){data.inventory=before;if(result)result.discovered=wasDiscovered;throw e;}
-    window.PetlingsAdvancedAnalytics?.record('merge_step');history.push({delta});index++;syncInventory();renderAnimals();renderRecipes();draw();
+    const undoBefore=window.PetlingsUndo?.capture(),result=animal(s.result),wasDiscovered=result?.discovered,oldFingerprint=planInventory;
+    data.inventory=after;if(result)result.discovered=true;history.push({delta,result:s.result,wasDiscovered:!!wasDiscovered});index++;
+    try{savePlan();}catch(e){data.inventory=before;if(result)result.discovered=wasDiscovered;history.pop();index--;planInventory=oldFingerprint;data.guidedPlan=snapshotPlan();throw e;}
+    window.PetlingsAdvancedAnalytics?.record('merge_step');syncInventory();renderAnimals();renderRecipes();draw();window.PetlingsUndo?.commit(undoBefore,'Merge completed');
   }catch(e){showMessage(e.message+'. Add the required animals to inventory, then recalculate or try again.');}
 }
 // Unexpected outcomes are real inventory transactions, not edits to shared recipes.
@@ -312,18 +338,19 @@ async function recordDifferent(){
     if(!planIsReady()||current!==c.plan||index!==c.index||currentFarm()!==c.farm)throw Error('The plan changed. No inventory was consumed.');
     const after=PetlingsQuickMerge.apply(data.inventory,c.parents,result.id,1);
     if(c.final){commitFinish(result,after,true);window.PetlingsAdvancedAnalytics?.record('different_result');differentDialog.close();return;}
-    const before=data.inventory,was=result.discovered,request={...requestForPlan};
-    data.inventory=after;result.discovered=true;
-    try{persist();}catch(e){data.inventory=before;result.discovered=was;throw e;}
+    const undoBefore=window.PetlingsUndo?.capture(),before=data.inventory,was=result.discovered,request={...requestForPlan};
+    data.inventory=after;result.discovered=true;const oldPlan=snapshotPlan();
+    discardPlan();requestForPlan=request;planFarm=c.farm;
+    try{savePlan();}catch(e){data.inventory=before;result.discovered=was;data.guidedPlan=oldPlan;restorePlan({force:true});throw e;}
     window.PetlingsAdvancedAnalytics?.record('merge_step');window.PetlingsAdvancedAnalytics?.record('different_result');
     // The actual merge and earlier real merges stay committed; do not reverse them on replan.
-    discardPlan();requestForPlan=request;planFarm=c.farm;el('guidedMode').value='inventory';
+    el('guidedMode').value='inventory';
     differentDialog.close();finishing=false;renderAll();
     const analyticsStart=typeof performance!=='undefined'?performance.now():0;
     let next;try{next=PetlingsGuidedEngine.plan(data.animals,data.recipes,data.inventory,request,'inventory');}catch(e){next={error:e.message};}
     if(typeof performance!=='undefined')window.PetlingsAdvancedAnalytics?.measure('plan',performance.now()-analyticsStart);
-    if(next.error){el('guidedOutput').innerHTML='<p class="notice">Actual result saved. Could not recalculate: '+safe(next.error)+'. Use Recalculate using latest inventory to retry.</p>';return;}
-    current=next;window.PetlingsAdvancedAnalytics?.record('plan_recalculated');draw();toast('Actual result recorded. Remaining plan recalculated; earlier merges kept.');
+    if(next.error){el('guidedOutput').innerHTML='<p class="notice">Actual result saved. Could not recalculate: '+safe(next.error)+'. Use Recalculate using latest inventory to retry.</p>';window.PetlingsUndo?.commit(undoBefore,'Different result recorded');return;}
+    current=next;savePlan();window.PetlingsUndo?.commit(undoBefore,'Different result recorded');window.PetlingsAdvancedAnalytics?.record('plan_recalculated');draw();toast('Actual result recorded. Remaining plan recalculated; earlier merges kept.');
   }catch(e){error.textContent=e.message||'Could not record the result.';}
   finally{if(shared){finishing=false;el('guidedDifferentSave').disabled=false;if(current)draw();}}
 }
@@ -340,13 +367,13 @@ function undo(){
     if(message)message.textContent='Cannot undo safely: an animal produced by this merge is no longer available. No inventory changes were made.';
     return;
   }
-  data.inventory=restored;history.pop();index=Math.max(0,index-1);persist();syncInventory();draw();
+  const undoBefore=window.PetlingsUndo?.capture(),unchanged=planInventory===inventoryFingerprint();data.inventory=restored;history.pop();index=Math.max(0,index-1);if(unchanged&&last.result&&last.wasDiscovered===false&&Number(restored[last.result]||0)===0&&animal(last.result))animal(last.result).discovered=false;savePlan();syncInventory();renderAnimals();draw();window.PetlingsUndo?.commit(undoBefore,'Guided merge reversed');
 }
 // Discover can open the guided planner without duplicating its calculation logic.
-window.PetlingsGuided={get summary(){if(!planIsReady())return null;return {target:requestForPlan?.target||null,parents:current.experiment?.parents||null,remaining:current.steps.length-index,missing:current.missing.reduce((n,m)=>n+m.count,0),mode:current.mode};},resume(){if(planIsReady())go();},openCombination(parents){el('guidedType').value='combination';el('guidedType').dispatchEvent(new Event('change'));const t=animal(parents[0])?.tier;if(t)tier.value=String(t);fillParents(parents);document.querySelectorAll('.guided-parent').forEach((s,i)=>s.value=parents[i]||'');go();calculate({type:'combination',parents})},openAnimal(id){el('guidedMode').value='inventory';el('guidedQty').value='1';el('guidedType').value='animal';el('guidedType').dispatchEvent(new Event('change'));choose(id);go();calculate({type:'animal',target:id,quantity:1})}};
+window.PetlingsGuided={get summary(){if(!requestForPlan||planFarm!==currentFarm()||!remoteReady||changingFarm)return null;return {target:requestForPlan?.target||null,parents:current?.experiment?.parents||requestForPlan?.parents||null,remaining:current?current.steps.length-index:null,missing:current?current.missing.reduce((n,m)=>n+m.count,0):null,mode:current?.mode||'inventory',stale:!current||planInventory!==inventoryFingerprint()};},resume(){if(requestForPlan&&planFarm===currentFarm()&&remoteReady&&!changingFarm){go();drawSaved();}},openCombination(parents){el('guidedType').value='combination';el('guidedType').dispatchEvent(new Event('change'));const t=animal(parents[0])?.tier;if(t)tier.value=String(t);fillParents(parents);document.querySelectorAll('.guided-parent').forEach((s,i)=>s.value=parents[i]||'');go();calculate({type:'combination',parents})},openAnimal(id){el('guidedMode').value='inventory';el('guidedQty').value='1';el('guidedType').value='animal';el('guidedType').dispatchEvent(new Event('change'));choose(id);go();calculate({type:'animal',target:id,quantity:1})}};
 function go(){document.querySelector('#tabs button[data-tab="planner"]')?.click();panel.scrollIntoView({block:'start',behavior:'smooth'})}
 // Keep the planner stable when inventory changes, but refresh tier choices after shared data loads.
-const oldRender=renderAll;renderAll=function(){oldRender();if(!document.getElementById('planner').hidden){fillTiers();if(planIsReady())draw()}};fillTiers();
+const oldRender=renderAll;renderAll=function(){oldRender();if(!document.getElementById('planner').hidden){fillTiers();if(requestForPlan&&planFarm===currentFarm()&&remoteReady&&!changingFarm)drawSaved()}};fillTiers();
 document.addEventListener('petlings:spoilers-changed',()=>{if(selected)search.value=label(selected);suggestions.hidden=true;search.setAttribute('aria-expanded','false');if(!window.PetlingsSpoilers.enabled){identifyResult=false;finalChoice='';finalName='';}if(current&&!finishing)draw();});
 document.addEventListener('petlings:artwork-changed',()=>{if(current&&!finishing)draw()});
 })();

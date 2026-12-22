@@ -28,8 +28,9 @@
   function setDiscovered(id, discovered) {
     const a = animal(id);
     if (!a || a.discovered === discovered) return;
+    const undoBefore=window.PetlingsUndo?.capture();
     a.discovered = discovered;
-    persist();
+    persist();window.PetlingsUndo?.commit(undoBefore,'Discovery status changed');
     if(discovered)window.PetlingsAdvancedAnalytics?.record('discovery_marked');
     toast(a.name + (discovered ? ' marked discovered!' : ' marked undiscovered!'));
     renderAll();

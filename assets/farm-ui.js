@@ -11,7 +11,7 @@
    const previous=window.PetlingsFarms.current;
    try{await window.PetlingsFarms.switchTo(select.value)}finally{select.value=window.PetlingsFarms.current;select.disabled=false;busy=false}
    if(previous!==window.PetlingsFarms.current){
-     for(const id of ['guidedOutput','guidedSteps','reverseOutput','planOutput','craftableOutput','futureCombos']){
+     for(const id of ['guidedSteps','reverseOutput','planOutput','craftableOutput','futureCombos']){
        const node=document.getElementById(id);if(node)node.replaceChildren();
      }
    }
