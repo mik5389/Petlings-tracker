@@ -1,10 +1,10 @@
 /* Cache public app files and public artwork only. Never cache Supabase API/auth responses. */
-const VERSION='petlings-tracker-shell-audience1',ART='petlings-tracker-public-art-v1';
+const VERSION='petlings-tracker-shell-companion1',ART='petlings-tracker-public-art-v1';
 let artWrites=0;
 const scope=self.registration.scope;
 const files=[
   "assets/01-core.js?v=tabperf1",
-  "assets/02-supabase.js?v=audience1",
+  "assets/02-supabase.js?v=companion1",
   "assets/03-recipe-search.js?v=tabperf1",
   "assets/04-bulk-preview.js?v=home1",
   "assets/05-recipe-browser.js?v=tabperf1",
@@ -23,18 +23,18 @@ const files=[
   "assets/bulk-recipe-manager.js?v=tabperf1",
   "assets/discover-engine.js?v=home1",
   "assets/ranking-engine.js?v=rankfast1",
-  "assets/discover-ui.js?v=audience1",
-  "assets/farm-ui.js?v=home1",
+  "assets/discover-ui.js?v=companion1",
+  "assets/farm-ui.js?v=companion1",
   "assets/game-theme.css?v=home1",
   "assets/guided-engine.js?v=home1",
-  "assets/guided-ui.js?v=audience1",
+  "assets/guided-ui.js?v=companion1",
   "assets/home-recommendation-worker.js?v=rankfast1",
   "assets/home-ui.css?v=home1",
-  "assets/home-ui.js?v=tabperf1",
-  "assets/inventory-ui.js?v=audience1",
-  "assets/personal-sync.js?v=home1",
+  "assets/home-ui.js?v=companion1",
+  "assets/inventory-ui.js?v=companion1",
+  "assets/personal-sync.js?v=companion1",
   "assets/quick-merge-engine.js?v=home1",
-  "assets/quick-merge-ui.js?v=audience1",
+  "assets/quick-merge-ui.js?v=companion1",
   "assets/reverse-engine.js?v=home1",
   "assets/reverse-ui.js?v=tabperf1",
   "assets/site-polish.js?v=home1",
@@ -43,6 +43,9 @@ const files=[
   "assets/performance-ui.js?v=tabperf1",
   "assets/advanced-analytics.js?v=audience1",
   "assets/advanced-analytics-dashboard.js?v=audience1",
+  "assets/companion-ux.css?v=companion1",
+  "assets/undo-ui.js?v=companion1",
+  "assets/mobile-tutorial.js?v=companion1",
   "index.html",
   "offline.html",
   "manifest.webmanifest"
