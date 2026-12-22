@@ -38,11 +38,11 @@ function refreshTargets(){
 }
 function refresh(){
  const admin=typeof isAdmin!=='undefined'&&isAdmin===true;
- panel.hidden=!admin;if(!admin)return;
+ panel.hidden=!admin;if(!admin||document.getElementById('recipes').hidden)return;
  const f=farm();const signature=data.animals.map(a=>a.id).join(',')+'|'+data.recipes.length;
  if(f!==previousFarm){selected.clear();source.value='';previousFarm=f;status.textContent=''}
- const old=source.value;const animals=data.animals.filter(a=>data.recipes.some(r=>r.result===a.id)).sort((a,b)=>a.tier-b.tier||a.name.localeCompare(b.name));
- source.replaceChildren();for(const a of animals){const opt=document.createElement('option');opt.value=a.id;opt.textContent=a.name+' ('+data.recipes.filter(r=>r.result===a.id).length+')';source.append(opt)}
+ const old=source.value;const counts=new Map();for(const r of data.recipes)counts.set(r.result,(counts.get(r.result)||0)+1);const animals=data.animals.filter(a=>counts.has(a.id)).sort((a,b)=>a.tier-b.tier||a.name.localeCompare(b.name));
+ source.replaceChildren();for(const a of animals){const opt=document.createElement('option');opt.value=a.id;opt.textContent=a.name+' ('+counts.get(a.id)+')';source.append(opt)}
  if(animals.some(a=>a.id===old))source.value=old;
  if(signature!==previousSignature){selected.clear();previousSignature=signature}
  refreshTargets();refreshRows();
@@ -72,5 +72,5 @@ el('brmApply').addEventListener('click',async()=>{
 const prior=renderAll;renderAll=function(...args){const result=prior.apply(this,args);refresh();return result};
 document.addEventListener('petlings:farm-changed',refresh);
 refresh();
-document.addEventListener('petlings:artwork-changed',()=>{if(isAdmin)refreshRows()});
+document.addEventListener('petlings:artwork-changed',()=>{if(isAdmin&&!recipesSection.hidden)refreshRows()});
 })();

@@ -46,6 +46,7 @@
  el('homeStart').onclick=()=>{if(!state?.done||!state.best||lastData!==data||lastKey!==snapshotKey()){refresh(true);return;}window.PetlingsGuided.openAnimal(state.best.id);};
  const previousRender=renderAll;renderAll=function(...args){const result=previousRender.apply(this,args);if(!home.hidden)refresh();return result;};
  document.querySelector('#tabs [data-tab="home"]')?.addEventListener('click',()=>refresh());
+ document.getElementById('tabs')?.addEventListener('click',()=>{if(home.hidden&&worker){stop();lastData=null;}});
  document.addEventListener('petlings:farm-changed',()=>{stop();lastData=null;refresh();});
  document.addEventListener('petlings:spoilers-changed',()=>{paintKey='';paint();});
  document.addEventListener('petlings:artwork-changed',()=>{paintKey='';planPaintKey='';paint();});

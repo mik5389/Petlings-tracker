@@ -45,7 +45,7 @@
     });
   }
   const previousRender=renderAll;
-  renderAll=function(){previousRender();sync()};
+  renderAll=function(){previousRender();if(!document.getElementById('recipes').hidden)sync()};
   const previousParents=updateRecipeInputs;
   updateRecipeInputs=function(){previousParents();sync()};
   sync();

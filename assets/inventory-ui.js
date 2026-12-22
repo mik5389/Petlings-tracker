@@ -73,6 +73,6 @@
     if(future)future.innerHTML='';
     toast(farm+' inventory reset to 0. Other farms kept.');
   });
-  document.addEventListener('petlings:farm-changed',()=>{search.value='';draw();});
+  document.addEventListener('petlings:farm-changed',()=>{search.value='';if(!section.hidden)draw();});
   draw();
 })();

@@ -56,7 +56,8 @@ function reverseHistory(inv){
   }
   return next;
 }
-function discardPlan(){current=null;index=0;history=[];requestForPlan=null;planFarm=null;finalChoice='';finalName='';finalTier=null;saveRecipe=true;identifyResult=false;el('guidedOutput').replaceChildren()}
+let showFullChecklist=false;
+function discardPlan(){showFullChecklist=false;current=null;index=0;history=[];requestForPlan=null;planFarm=null;finalChoice='';finalName='';finalTier=null;saveRecipe=true;identifyResult=false;el('guidedOutput').replaceChildren()}
 function currentFarm(){return window.PetlingsFarms?.current||'main'}
 function planIsReady(){return current&&planFarm===currentFarm()&&remoteReady&&!changingFarm}
 function showMessage(text){const message=el('guidedMessage');if(message)message.textContent=text;else toast(text)}
@@ -89,8 +90,11 @@ function calculate(request){
 el('guidedCalculate').addEventListener('click',()=>calculate(makeRequest()));
 el('guidedRecalculate').addEventListener('click',()=>calculate(requestForPlan||makeRequest()));
 function draw(){const out=el('guidedOutput');if(!current||finishing)return;const steps=current.steps,done=index===steps.length;const missing=current.missing.map(m=>m.count+' × '+label(m.id));let html='<div class="guided-summary"><strong>'+index+' / '+steps.length+' preparation merges completed</strong><p class="muted">'+(current.mode==='scratch'?'From scratch':'Using your inventory at calculation time')+' · '+steps.length+' known merges</p>'+(missing.length?'<p class="notice"><strong>Additional Tier 1 animals needed:</strong> '+current.missing.map(m=>m.count+' × '+PetlingsArt.pet(m.id)).join(', ')+'. Add these to your inventory before completing dependent steps.</p>':'<p class="muted">No additional Tier 1 animals needed for the calculated path.</p>')+'</div>';
-html+='<div class="guided-progress"><div style="width:'+(steps.length?Math.round(index/steps.length*100):100)+'%"></div></div><div class="guided-steps">';
-steps.forEach((s,i)=>{const state=i<index?'done':i===index?'current':'upcoming';html+='<div class="guided-step '+state+'"><span class="guided-step-number">'+(i+1)+'.</span><div><strong>'+PetlingsArt.combo(s.parents,s.result)+'</strong><div class="muted small">'+(state==='done'?'Completed':state==='current'?'Current merge':'Coming up')+'</div>'+(state==='current'?'<div class="guided-step-actions"><button id="guidedNext" type="button">'+(i===steps.length-1&&!current.experiment?'Complete merge &amp; finish plan':'Complete merge &amp; next step →')+'</button><button id="guidedDifferent" type="button" class="secondary">Different result</button><button id="guidedUndo" type="button" class="secondary" '+(!history.length?'disabled':'')+'>Undo last merge</button><p id="guidedMessage" class="muted small" aria-live="polite"></p></div>':'')+'</div></div>'});html+='</div>';
+html+='<div class="guided-progress"><div style="width:'+(steps.length?Math.round(index/steps.length*100):100)+'%"></div></div>';
+const compact=steps.length>60&&!showFullChecklist,first=compact?Math.max(0,index-10):0,last=compact?Math.min(steps.length,index+50):steps.length;
+if(steps.length>60)html+='<div class="inline"><span class="muted small">'+(compact?'Showing steps '+(first+1)+'–'+last+' of '+steps.length:'Showing all '+steps.length+' steps')+'</span><button id="guidedToggleChecklist" type="button" class="secondary">'+(compact?'Show full checklist':'Show nearby steps')+'</button></div>';
+html+='<div class="guided-steps">';
+steps.slice(first,last).forEach((s,j)=>{const i=first+j;const state=i<index?'done':i===index?'current':'upcoming';html+='<div class="guided-step '+state+'"><span class="guided-step-number">'+(i+1)+'.</span><div><strong>'+PetlingsArt.combo(s.parents,s.result)+'</strong><div class="muted small">'+(state==='done'?'Completed':state==='current'?'Current merge':'Coming up')+'</div>'+(state==='current'?'<div class="guided-step-actions"><button id="guidedNext" type="button">'+(i===steps.length-1&&!current.experiment?'Complete merge &amp; finish plan':'Complete merge &amp; next step →')+'</button><button id="guidedDifferent" type="button" class="secondary">Different result</button><button id="guidedUndo" type="button" class="secondary" '+(!history.length?'disabled':'')+'>Undo last merge</button><p id="guidedMessage" class="muted small" aria-live="polite"></p></div>':'')+'</div></div>'});html+='</div>';
 if(current.experiment){
   const parents=current.experiment.parents,parentTier=animal(parents[0])?.tier;
   const known=knownFinal(parents);
@@ -126,6 +130,7 @@ if(done){
 }
 html+='<p class="muted small">Completing keeps your inventory changes. Clear Plan reverses only guided merges and keeps separately hatched animals. Recalculate starts a new checklist from current inventory.</p>';
 out.innerHTML=html;
+if(el('guidedToggleChecklist'))el('guidedToggleChecklist').onclick=()=>{showFullChecklist=!showFullChecklist;draw();};
 if(el('guidedIdentifyResult'))el('guidedIdentifyResult').onclick=()=>{identifyResult=true;draw();};
 if(el('guidedNext'))el('guidedNext').onclick=complete;
 if(el('guidedDifferent'))el('guidedDifferent').onclick=openDifferent;
@@ -335,7 +340,7 @@ function undo(){
 window.PetlingsGuided={get summary(){if(!planIsReady())return null;return {target:requestForPlan?.target||null,parents:current.experiment?.parents||null,remaining:current.steps.length-index,missing:current.missing.reduce((n,m)=>n+m.count,0),mode:current.mode};},resume(){if(planIsReady())go();},openCombination(parents){el('guidedType').value='combination';el('guidedType').dispatchEvent(new Event('change'));const t=animal(parents[0])?.tier;if(t)tier.value=String(t);fillParents(parents);document.querySelectorAll('.guided-parent').forEach((s,i)=>s.value=parents[i]||'');go();calculate({type:'combination',parents})},openAnimal(id){el('guidedMode').value='inventory';el('guidedQty').value='1';el('guidedType').value='animal';el('guidedType').dispatchEvent(new Event('change'));choose(id);go();calculate({type:'animal',target:id,quantity:1})}};
 function go(){document.querySelector('#tabs button[data-tab="planner"]')?.click();panel.scrollIntoView({block:'start',behavior:'smooth'})}
 // Keep the planner stable when inventory changes, but refresh tier choices after shared data loads.
-const oldRender=renderAll;renderAll=function(){oldRender();fillTiers();if(planIsReady())draw()};fillTiers();
+const oldRender=renderAll;renderAll=function(){oldRender();if(!document.getElementById('planner').hidden){fillTiers();if(planIsReady())draw()}};fillTiers();
 document.addEventListener('petlings:spoilers-changed',()=>{if(selected)search.value=label(selected);suggestions.hidden=true;search.setAttribute('aria-expanded','false');if(!window.PetlingsSpoilers.enabled){identifyResult=false;finalChoice='';finalName='';}if(current&&!finishing)draw();});
 document.addEventListener('petlings:artwork-changed',()=>{if(current&&!finishing)draw()});
 })();

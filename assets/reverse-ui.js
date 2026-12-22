@@ -56,8 +56,8 @@
   document.getElementById('reverseCalculate').addEventListener('click',render);
   // Hook both normal re-renders and remote loads, including the initial asynchronous load.
   const previousRenderAll=renderAll;
-  renderAll=function(){previousRenderAll();sync();};
+  renderAll=function(){previousRenderAll();if(!document.getElementById('planner').hidden)sync();};
   const previousLoadShared=loadShared;
-  loadShared=async function(){const result=await previousLoadShared();sync();return result;};
+  loadShared=async function(){const result=await previousLoadShared();if(!document.getElementById('planner').hidden)sync();return result;};
   sync();
 })();
