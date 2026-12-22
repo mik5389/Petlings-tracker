@@ -15,6 +15,7 @@
  function breakdown(obj,total){return Object.entries(obj||{}).sort((a,b)=>Number(b[1])-Number(a[1])).map(([k,v])=>[k.replaceAll('_',' '),Number(v),pct(Number(v),total)]);}
  let running=false;
  async function refresh(){
+  const legacy=document.getElementById('petlingsLegacyAnalytics');if(legacy&&!legacy.open)return;
   if(running||typeof isAdmin==='undefined'||isAdmin!==true||typeof api==='undefined'||!api)return;
   running=true;out.textContent='Loading aggregate insights…';
   try{
@@ -28,8 +29,8 @@
     const stats=selected.data||{};
    const visits=Number(stats.visits||0),sources=stats.by_source||{},devices=stats.by_device||{},features=stats.by_feature||{};
    const interactions=Object.values(features).reduce((a,b)=>a+Number(b||0),0);
-   const all=responses.map((r,i)=>[periods[i]+' day'+(periods[i]>1?'s':''),Number(r.data?.visits||0)]);
-   const lastDay=all[0][1],lastWeek=all[1][1],lastMonth=all[2][1];
+   const all=responses.map((r,i)=>[periods[i]===0?'All time':periods[i]+' day'+(periods[i]>1?'s':''),Number(r.data?.visits||0)]);
+   const lastDay=all[1][1],lastWeek=all[2][1],lastMonth=all[3][1];
    let html='<div class="fields"><div><strong>Visits in selected period</strong><h2>'+fmt(visits)+'</h2></div><div><strong>Opt-in feature actions</strong><h2>'+fmt(interactions)+'</h2></div></div>';
    html+=block('Traffic windows',all.map(([k,v])=>[k,v,'']));
    html+='<p class="muted small">Previous 6 days (excluding the last 24 hours): '+fmt(Math.max(0,lastWeek-lastDay))+' visits. Previous 23 days (excluding the last 7 days): '+fmt(Math.max(0,lastMonth-lastWeek))+' visits. Windows are rolling, not calendar days.</p>';

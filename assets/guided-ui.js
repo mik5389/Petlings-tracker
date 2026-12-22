@@ -77,18 +77,20 @@ function clearPlan(){
 }
 el('guidedClear').addEventListener('click',clearPlan);
 function makeRequest(){if(el('guidedType').value==='combination')return {type:'combination',parents:[...document.querySelectorAll('.guided-parent')].map(s=>s.value)};return {type:'animal',target:selected,quantity:Number(el('guidedQty').value)}}
-function calculate(request){
+function calculate(request,analyticsReason='plan_started'){
   if(finishing)return;
   if(!remoteReady||changingFarm){toast('Wait for this farm to finish loading.');return;}
   // Recalculation always uses CURRENT quantities. Do not restore the starting
   // snapshot: that would discard animals hatched while following the plan.
   if(current&&history.length&&!confirm('Recalculate from your current inventory? Completed merges and newly hatched animals will be kept. The old checklist and its Undo history will be replaced.'))return;
+  const analyticsStart=typeof performance!=='undefined'?performance.now():0;
   const result=PetlingsGuidedEngine.plan(data.animals,data.recipes,data.inventory,request,el('guidedMode').value);
+  if(typeof performance!=='undefined')window.PetlingsAdvancedAnalytics?.measure('plan',performance.now()-analyticsStart);
   if(result.error){el('guidedOutput').innerHTML='<p class="notice">'+safe(result.error)+'</p>';return;}
-  discardPlan();current=result;requestForPlan={...request};planFarm=currentFarm();draw();
+  discardPlan();current=result;requestForPlan={...request};planFarm=currentFarm();window.PetlingsAdvancedAnalytics?.record(analyticsReason);draw();
 }
 el('guidedCalculate').addEventListener('click',()=>calculate(makeRequest()));
-el('guidedRecalculate').addEventListener('click',()=>calculate(requestForPlan||makeRequest()));
+el('guidedRecalculate').addEventListener('click',()=>calculate(requestForPlan||makeRequest(),'plan_recalculated'));
 function draw(){const out=el('guidedOutput');if(!current||finishing)return;const steps=current.steps,done=index===steps.length;const missing=current.missing.map(m=>m.count+' × '+label(m.id));let html='<div class="guided-summary"><strong>'+index+' / '+steps.length+' preparation merges completed</strong><p class="muted">'+(current.mode==='scratch'?'From scratch':'Using your inventory at calculation time')+' · '+steps.length+' known merges</p>'+(missing.length?'<p class="notice"><strong>Additional Tier 1 animals needed:</strong> '+current.missing.map(m=>m.count+' × '+PetlingsArt.pet(m.id)).join(', ')+'. Add these to your inventory before completing dependent steps.</p>':'<p class="muted">No additional Tier 1 animals needed for the calculated path.</p>')+'</div>';
 html+='<div class="guided-progress"><div style="width:'+(steps.length?Math.round(index/steps.length*100):100)+'%"></div></div>';
 const compact=steps.length>60&&!showFullChecklist,first=compact?Math.max(0,index-10):0,last=compact?Math.min(steps.length,index+50):steps.length;
@@ -158,10 +160,11 @@ function targetResult(after){
   if(Number(after[result.id]||0)<required)throw Error('The target quantity is not in your inventory yet. Update inventory or recalculate before completing.');
   return result;
 }
-function commitFinish(result,after){
+function commitFinish(result,after,merged=false){
   const before=data.inventory,wasDiscovered=result.discovered;
   data.inventory=after;result.discovered=true;
   try{persist();}catch(e){data.inventory=before;result.discovered=wasDiscovered;throw e;}
+  window.PetlingsAdvancedAnalytics?.record('plan_completed');if(merged)window.PetlingsAdvancedAnalytics?.record('merge_step');
   discardPlan();renderAll();
   toast(wasDiscovered?'Plan complete. Inventory updated.':'Plan complete! '+result.name+' marked discovered.');
 }
@@ -230,7 +233,7 @@ async function finishPlan(){
     if(known){
       const result=animal(known.result);
       if(!result||result.tier!==parentTier+1)throw Error('The documented result is no longer valid. Refresh shared recipes and recalculate.');
-      commitFinish(result,PetlingsQuickMerge.apply(data.inventory,parents,result.id,1));return;
+      commitFinish(result,PetlingsQuickMerge.apply(data.inventory,parents,result.id,1),true);return;
     }
     const choice=finalChoice,addName=finalName.trim(),addTier=finalTier;
     const selectedResult=animal(choice);
@@ -247,7 +250,7 @@ async function finishPlan(){
       finishing=true;sharedWrite=true;pendingDialog.showModal();
       result=await saveAdminResult(parents,parentTier,choice,addName,addTier,wantRecipe);
     }
-    commitFinish(result,PetlingsQuickMerge.apply(data.inventory,parents,result.id,1));
+    commitFinish(result,PetlingsQuickMerge.apply(data.inventory,parents,result.id,1),true);
   }catch(e){error=e.message||'Could not complete the merge.';}
   finally{
     if(sharedWrite){finishing=false;if(pendingDialog.open)pendingDialog.close();if(current){renderAll();draw();}}
@@ -260,7 +263,7 @@ function complete(){
   try{
     const before={...data.inventory},after=PetlingsQuickMerge.apply(before,s.parents,s.result,1);
     // Known-target final step is the final inventory transaction and closes the plan.
-    if(!current.experiment&&index===current.steps.length-1){commitFinish(targetResult(after),after);return;}
+    if(!current.experiment&&index===current.steps.length-1){commitFinish(targetResult(after),after,true);return;}
     const delta={};
     for(const id of new Set([...Object.keys(before),...Object.keys(after)])){
       const change=Number(after[id]||0)-Number(before[id]||0);
@@ -269,7 +272,7 @@ function complete(){
     const result=animal(s.result),wasDiscovered=result?.discovered;
     data.inventory=after;if(result)result.discovered=true;
     try{persist();}catch(e){data.inventory=before;if(result)result.discovered=wasDiscovered;throw e;}
-    history.push({delta});index++;syncInventory();renderAnimals();renderRecipes();draw();
+    window.PetlingsAdvancedAnalytics?.record('merge_step');history.push({delta});index++;syncInventory();renderAnimals();renderRecipes();draw();
   }catch(e){showMessage(e.message+'. Add the required animals to inventory, then recalculate or try again.');}
 }
 // Unexpected outcomes are real inventory transactions, not edits to shared recipes.
@@ -308,16 +311,19 @@ async function recordDifferent(){
     }
     if(!planIsReady()||current!==c.plan||index!==c.index||currentFarm()!==c.farm)throw Error('The plan changed. No inventory was consumed.');
     const after=PetlingsQuickMerge.apply(data.inventory,c.parents,result.id,1);
-    if(c.final){commitFinish(result,after);differentDialog.close();return;}
+    if(c.final){commitFinish(result,after,true);window.PetlingsAdvancedAnalytics?.record('different_result');differentDialog.close();return;}
     const before=data.inventory,was=result.discovered,request={...requestForPlan};
     data.inventory=after;result.discovered=true;
     try{persist();}catch(e){data.inventory=before;result.discovered=was;throw e;}
+    window.PetlingsAdvancedAnalytics?.record('merge_step');window.PetlingsAdvancedAnalytics?.record('different_result');
     // The actual merge and earlier real merges stay committed; do not reverse them on replan.
     discardPlan();requestForPlan=request;planFarm=c.farm;el('guidedMode').value='inventory';
     differentDialog.close();finishing=false;renderAll();
+    const analyticsStart=typeof performance!=='undefined'?performance.now():0;
     let next;try{next=PetlingsGuidedEngine.plan(data.animals,data.recipes,data.inventory,request,'inventory');}catch(e){next={error:e.message};}
+    if(typeof performance!=='undefined')window.PetlingsAdvancedAnalytics?.measure('plan',performance.now()-analyticsStart);
     if(next.error){el('guidedOutput').innerHTML='<p class="notice">Actual result saved. Could not recalculate: '+safe(next.error)+'. Use Recalculate using latest inventory to retry.</p>';return;}
-    current=next;draw();toast('Actual result recorded. Remaining plan recalculated; earlier merges kept.');
+    current=next;window.PetlingsAdvancedAnalytics?.record('plan_recalculated');draw();toast('Actual result recorded. Remaining plan recalculated; earlier merges kept.');
   }catch(e){error.textContent=e.message||'Could not record the result.';}
   finally{if(shared){finishing=false;el('guidedDifferentSave').disabled=false;if(current)draw();}}
 }

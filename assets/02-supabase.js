@@ -95,7 +95,7 @@ const originalRenderAnimals=renderAnimals;renderAnimals=function(){originalRende
 const originalRenderRecipes=renderRecipes;renderRecipes=function(){originalRenderRecipes();if(!isAdmin)$('recipeList').querySelectorAll('button.danger').forEach(b=>b.remove())};
 // Personal discovery toggles are never written to the shared database.
 const originalSetInventory=setInventory;setInventory=function(id,v){originalSetInventory(id,v);personalSave()};
-const originalToggle=toggleDiscovered;toggleDiscovered=function(id){originalToggle(id)};
+const originalToggle=toggleDiscovered;toggleDiscovered=function(id){const before=animal(id)?.discovered;originalToggle(id);if(!before&&animal(id)?.discovered)window.PetlingsAdvancedAnalytics?.record('discovery_marked')};
 // Never allow a local backup to overwrite shared records.
 importData=function(){alert('Shared animals and recipes are managed online. Personal inventory stays on this device. Backup import from the older tracker is not supported in this version.')};
 resetData=function(){

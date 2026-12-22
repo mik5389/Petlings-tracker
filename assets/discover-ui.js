@@ -30,6 +30,7 @@
     if (!a || a.discovered === discovered) return;
     a.discovered = discovered;
     persist();
+    if(discovered)window.PetlingsAdvancedAnalytics?.record('discovery_marked');
     toast(a.name + (discovered ? ' marked discovered!' : ' marked undiscovered!'));
     renderAll();
     updateMarkButton();

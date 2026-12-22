@@ -37,7 +37,9 @@
   renderInventory=draw;
   const priorSet=setInventory;
   setInventory=function(id,v){
+    const before=quantity(id);
     priorSet(id,Math.max(0,Math.min(999999,Math.floor(Number(v)||0))));
+    if(quantity(id)!==before)window.PetlingsAdvancedAnalytics?.record('inventory_adjustment');
     draw();
   };
   list.addEventListener('click',e=>{
