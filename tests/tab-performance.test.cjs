@@ -21,4 +21,4 @@ test('recipe groups do not generate rows or artwork until expanded, and clear ro
  details.open=true;events.toggle({target:details});assert.equal(combos,1000);assert.match(body.innerHTML,/combo/);events.toggle({target:details});assert.equal(combos,1000);
  details.open=false;events.toggle({target:details});assert.equal(body.innerHTML,'');assert.equal(body.dataset.loaded,undefined);
 });
-test('performance script and changed versioned assets are in PWA shell',()=>{const html=src('index.html'),sw=src('sw.js');assert.match(html,/performance-ui\.js\?v=tabperf1/);assert.match(sw,/shell-tabperf1/);for(const [,file] of html.matchAll(/src="(assets\/[^" ]+\?v=tabperf1)"/g))assert.ok(sw.includes(file),file);});
+test('performance script and changed versioned assets are in PWA shell',()=>{const html=src('index.html'),sw=src('sw.js');assert.match(html,/performance-ui\.js\?v=tabperf1/);assert.match(sw,/shell-audience1/);for(const [,file] of html.matchAll(/src="(assets\/[^" ]+\?v=tabperf1)"/g))assert.ok(sw.includes(file),file);});
