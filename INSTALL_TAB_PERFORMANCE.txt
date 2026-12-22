@@ -1,0 +1,16 @@
+PETLINGS TAB PERFORMANCE UPDATE
+
+1. Keep a backup of your current repository. No Supabase changes are needed.
+2. Replace index.html and sw.js in the repository root.
+3. Upload the contents of assets/ to the existing assets/ folder (replace matching files; do not delete other files).
+4. Upload the contents of tests/ to the existing tests/ folder.
+5. Commit all files together. Wait for GitHub Pages to publish.
+6. Open https://mik5389.github.io/Petlings-tracker/?v=tabperf1 . If Home shows Update app & reload, use it (save any open checklist first). A reload closes the current in-memory merge checklist, but saved inventory remains.
+
+Changes: active-tab rendering, reuse of unchanged views, lazy recipe group details, indexed inventory combination lookups, hidden admin tool rendering deferred, compact large guided checklists (Show full checklist restores the full view), immediate cancellation of hidden Home recommendation worker, larger bounded public artwork cache. Local administrator timing panel under Analytics is not sent to Supabase.
+
+No artwork conversion or replacement. No change to the optimized merge engine, ranking engine, shared database schema or personal save format.
+
+Verification: 58 of 61 Node tests pass, including all four added tests; three pre-existing failures are unchanged (two analytics test files reference missing SQL files, one old pagination expectation). Chromium navigation was blocked by the environment, so live tab switching and actual mobile timing still need testing. Synthetic 184-animal/7,077-recipe JS-only benchmark: collapsed recipe list generates 0 detailed recipe rows instead of 7,077; median ~3.6 ms vs ~40.6 ms in the local mock DOM. This is not a browser timing.
+
+Suggested checks: switch Inventory -> Planner -> Inventory twice, change a quantity and check it persists, open a recipe group and verify the recipes appear in the correct order, switch farms and verify separate data, and check Analytics -> Local tab performance. Test a large merge plan and its Show full checklist button.

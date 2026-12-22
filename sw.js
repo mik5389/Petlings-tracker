@@ -1,12 +1,13 @@
 /* Cache public app files and public artwork only. Never cache Supabase API/auth responses. */
-const VERSION='petlings-tracker-shell-rankfast1',ART='petlings-tracker-public-art-v1';
+const VERSION='petlings-tracker-shell-tabperf1',ART='petlings-tracker-public-art-v1';
+let artWrites=0;
 const scope=self.registration.scope;
 const files=[
-  "assets/01-core.js?v=home1",
+  "assets/01-core.js?v=tabperf1",
   "assets/02-supabase.js?v=home1",
-  "assets/03-recipe-search.js?v=home1",
+  "assets/03-recipe-search.js?v=tabperf1",
   "assets/04-bulk-preview.js?v=home1",
-  "assets/05-recipe-browser.js?v=home1",
+  "assets/05-recipe-browser.js?v=tabperf1",
   "assets/06-collection.js?v=home1",
   "assets/07-visitor.js?v=home1",
   "assets/08-animal-edit.js?v=home1",
@@ -19,26 +20,27 @@ const files=[
   "assets/app-icon-192.png",
   "assets/app-icon-192.png?v=home1",
   "assets/app-icon-512.png",
-  "assets/bulk-recipe-manager.js?v=home1",
+  "assets/bulk-recipe-manager.js?v=tabperf1",
   "assets/discover-engine.js?v=home1",
   "assets/ranking-engine.js?v=rankfast1",
   "assets/discover-ui.js?v=rankfast1",
   "assets/farm-ui.js?v=home1",
   "assets/game-theme.css?v=home1",
   "assets/guided-engine.js?v=home1",
-  "assets/guided-ui.js?v=home1",
+  "assets/guided-ui.js?v=tabperf1",
   "assets/home-recommendation-worker.js?v=rankfast1",
   "assets/home-ui.css?v=home1",
-  "assets/home-ui.js?v=rankfast1",
-  "assets/inventory-ui.js?v=home1",
+  "assets/home-ui.js?v=tabperf1",
+  "assets/inventory-ui.js?v=tabperf1",
   "assets/personal-sync.js?v=home1",
   "assets/quick-merge-engine.js?v=home1",
   "assets/quick-merge-ui.js?v=home1",
   "assets/reverse-engine.js?v=home1",
-  "assets/reverse-ui.js?v=home1",
+  "assets/reverse-ui.js?v=tabperf1",
   "assets/site-polish.js?v=home1",
   "assets/spoiler-ui.js?v=home1",
-  "assets/visual-recipe-import.js?v=home1",
+  "assets/visual-recipe-import.js?v=tabperf1",
+  "assets/performance-ui.js?v=tabperf1",
   "index.html",
   "offline.html",
   "manifest.webmanifest"
@@ -56,6 +58,6 @@ self.addEventListener('fetch',event=>{
  if(allowed.has(url.href)){event.respondWith((async()=>{const cache=await caches.open(VERSION);return await cache.match(req)||fetch(req);})());return;}
  if(req.destination==='image'&&url.origin==='https://cgsqwrptzxtvjdhogtzk.supabase.co'&&/^\/storage\/v1\/object\/public\/petlings-animal-artwork\/(main|sea|space|sky)\/[1-9]\d*\/[a-f0-9-]{36}\.png$/.test(url.pathname)&&!url.search){
   event.respondWith((async()=>{const cache=await caches.open(ART),hit=await cache.match(url.href);if(hit)return hit;
-   try{const response=await fetch(url.href,{mode:'cors',credentials:'omit'});if(response.ok){await cache.put(url.href,response.clone());const keys=await cache.keys();for(const k of keys.slice(0,Math.max(0,keys.length-300)))await cache.delete(k);return response;}return response;}catch(_){return fetch(req);}})());
+   try{const response=await fetch(url.href,{mode:'cors',credentials:'omit'});if(response.ok){await cache.put(url.href,response.clone());if(++artWrites%16===1){const keys=await cache.keys();for(const k of keys.slice(0,Math.max(0,keys.length-600)))await cache.delete(k);}return response;}return response;}catch(_){return fetch(req);}})());
  }
 });
