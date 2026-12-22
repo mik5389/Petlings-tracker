@@ -10,7 +10,7 @@ function setup(){
  const data={animals,recipes:[{result:'a3',parents:['a1','a1']},{result:'a4',parents:['a3','a3']}],inventory:{a1:8,a2:2},tried:[]};
  let enabled=false,images=[];
  const c={console,data,isAdmin:false,remoteReady:true,changingFarm:false,activeFarm:'main',localStorage:{getItem(){return null},setItem(){}},api:{storage:{from(){return {getPublicUrl(p){images.push(p);return {data:{publicUrl:'https://example.test/'+p}}}}}}},document:{getElementById:get,createElement(){const n=node();created.push(n);return n},body:node(),head:node(),addEventListener(n,f){listeners.set(n,f)},querySelectorAll(){return []},querySelector(){return node()}},animal:id=>animals.find(a=>a.id===id),esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),tierAnimals:t=>animals.filter(a=>a.tier===t),comboKey:ids=>[...ids].sort().join('|'),renderAnimals(){},renderRecipes(){},renderInventory(){},renderInventoryCombos(){},renderAll(){},personalSave(){},toast(){},confirm:()=>true,Event:class{},PetlingsGuidedEngine:require('../assets/guided-engine.js'),PetlingsQuickMerge:require('../assets/quick-merge-engine.js'),PetlingsFarms:{current:'main'},PetlingsSpoilers:{get enabled(){return enabled},visible:a=>enabled||a?.discovered===true}};
- c.window=c;vm.createContext(c);vm.runInContext(src('animal-artwork.js'),c);get('animalFilter').value='all';get('guidedMode').value='inventory';get('guidedQty').value='1';return {c,get,data,images,created,setEnabled:v=>enabled=v,run:f=>vm.runInContext(src(f),c)};
+ c.window=c;vm.createContext(c);vm.runInContext(src('animal-artwork.js'),c);get('animalFilter').value='all';get('guidedMode').value='inventory';get('guidedQty').value='1';return {c,get,data,images,created,listeners,setEnabled:v=>enabled=v,run:f=>vm.runInContext(src(f),c)};
 }
 test('masked cards and combinations do not request hidden artwork; reveal follows discovery',()=>{const {c,data,images,setEnabled}=setup();const hidden=c.PetlingsArt.pet('a3','card');assert.match(hidden,/\?\?\?/);assert.doesNotMatch(hidden,/Tiger|<img|example.test/);assert.equal(images.length,0);const combo=c.PetlingsArt.combo(['a1','a1'],'a3');assert.match(combo,/Cat.*Cat.*→.*\?\?\?/);assert.equal(images.length,2);data.animals[2].discovered=true;assert.match(c.PetlingsArt.pet('a3'),/Tiger/);setEnabled(true);assert.match(c.PetlingsArt.pet('a4'),/Lion/);});
 test('collection includes all five animals, with hidden artwork and name-search protection',()=>{const {c,get,setEnabled,run}=setup();run('06-collection.js');const list=get('animalList');assert.equal((list.innerHTML.match(/pet-art-collection/g)||[]).length,5);assert.doesNotMatch(list.innerHTML,/Tiger|Lion|Chinchilla/);assert.equal((list.innerHTML.match(/<img/g)||[]).length,2);get('animalSearch').value='Tiger';c.renderAnimals();assert.doesNotMatch(list.innerHTML,/pet-art-collection/);get('animalSearch').value='';setEnabled(true);c.renderAnimals();assert.match(list.innerHTML,/Tiger/);assert.equal((list.innerHTML.match(/<img/g)||[]).length,5);});
@@ -48,4 +48,21 @@ test('admin can record a newly discovered bonus animal without creating a false 
 test('large checklist renders nearby steps by default and full list on demand',()=>{
  const {c,get,run}=setup();c.PetlingsGuidedEngine={plan:()=>({steps:Array.from({length:150},()=>({parents:['a1','a1'],result:'a3'})),missing:[],mode:'inventory'})};run('guided-ui.js');c.PetlingsGuided.openAnimal('a3');
  const out=get('guidedOutput');assert.match(out.innerHTML,/Showing steps 1–50 of 150/);assert.equal((out.innerHTML.match(/class="guided-step /g)||[]).length,50);assert.match(out.innerHTML,/guidedNext/);get('guidedToggleChecklist').onclick();assert.equal((out.innerHTML.match(/class="guided-step /g)||[]).length,150);get('guidedToggleChecklist').onclick();assert.equal((out.innerHTML.match(/class="guided-step /g)||[]).length,50);assert.equal(c.PetlingsGuided.summary.remaining,150);
+});
+
+
+test('saved guided plan restores progress and does not consume inventory on reload',()=>{
+ const first=setup();first.run('guided-ui.js');first.c.PetlingsGuided.openAnimal('a4');first.get('guidedNext').onclick();
+ assert.equal(first.c.PetlingsGuided.summary.remaining,2);assert.equal(first.data.inventory.a3,1);
+ const second=setup();second.data.inventory=JSON.parse(JSON.stringify(first.data.inventory));second.data.guidedPlan=JSON.parse(JSON.stringify(first.data.guidedPlan));second.data.animals[2].discovered=true;
+ second.run('guided-ui.js');second.listeners.get('petlings:progress-loaded')();assert.equal(second.c.PetlingsGuided.summary.remaining,2);assert.equal(second.data.inventory.a3,1);
+ second.get('guidedNext').onclick();assert.equal(second.data.inventory.a3,2);second.get('guidedNext').onclick();assert.equal(second.data.inventory.a4,1);assert.equal(second.data.guidedPlan,null);
+});
+test('saved plan is farm-specific and detects inventory changes',()=>{
+ const {c,data,run,listeners}=setup();run('guided-ui.js');c.PetlingsGuided.openAnimal('a4');const saved=JSON.parse(JSON.stringify(data.guidedPlan));
+ c.PetlingsFarms.current='sea';data.guidedPlan=null;listeners.get('petlings:farm-changed')();assert.equal(c.PetlingsGuided.summary,null);
+ c.PetlingsFarms.current='main';data.guidedPlan=saved;data.inventory.a1+=2;listeners.get('petlings:farm-changed')();assert.equal(c.PetlingsGuided.summary.remaining,3);assert.equal(c.PetlingsGuided.summary.stale,true);
+});
+test('saved plan with changed recipes retains goal for recalculation',()=>{
+ const {c,data,run,listeners}=setup();run('guided-ui.js');c.PetlingsGuided.openAnimal('a4');data.recipes=[];listeners.get('petlings:progress-loaded')();assert.equal(c.PetlingsGuided.summary.target,'a4');assert.equal(c.PetlingsGuided.summary.remaining,null);assert.equal(c.PetlingsGuided.summary.stale,true);
 });
