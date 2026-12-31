@@ -8,6 +8,7 @@
   const tools=document.createElement('div');
   tools.className='inventory-tools';
   tools.innerHTML=`<div class="inventory-heading"><div><strong id="inventoryOwnedCount">0 animals owned</strong><p class="muted">Only your browser's inventory changes here.</p></div><button type="button" class="danger" id="inventoryReset">Reset inventory to 0</button></div>
+  <div id="inventoryTierTotals" class="inventory-tier-totals" role="group" aria-label="Inventory totals by tier"></div>
   <div class="inventory-filter-grid"><div><label for="inventorySearch">Find animal</label><input type="search" id="inventorySearch" placeholder="Start typing an animal…" autocomplete="off"></div><div><label for="inventoryTier">Tier</label><select id="inventoryTier"><option value="all">All tiers</option>${Array.from({length:10},(_,i)=>`<option value="${i+1}">Tier ${i+1}</option>`).join('')}</select></div><div><label for="inventoryDisplay">Show</label><select id="inventoryDisplay"><option value="owned">Owned only</option><option value="all">All animals</option></select></div></div>
   <p class="muted" id="inventoryHint">Search for an animal to add it, or select All animals.</p>`;
   panel.insertBefore(tools,list);
@@ -19,10 +20,21 @@
   const reset=document.getElementById('inventoryReset');
   function quantity(id){return Math.max(0,Math.floor(Number(data.inventory[id])||0));}
   const farmName=()=>({main:'Land Farm',sea:'Sea Farm',space:'Space Farm',sky:'Sky Farm'}[window.PetlingsFarms?.current]||'current farm');
+  const totals=document.getElementById('inventoryTierTotals');
+  const palette=['#886547','#B9C1CC','#76CEF3','#C18AF4','#FFD65B','#86D6B6','#F4A0A0','#315BC9','#DC2089','#ED923F','#D10A40'];
+  const ink=['#50321E','#626D7A','#087FA9','#9146BF','#99720B','#26876C','#C64440','#315BC9','#C01B78','#B86B24','#A70936'];
   function updateCount(){
     reset.textContent='Reset '+farmName()+' inventory';
     const owned=data.animals.filter(a=>quantity(a.id)>0);
-    count.textContent=owned.length+' animal types owned · '+owned.reduce((n,a)=>n+quantity(a.id),0)+' total animals';
+    const total=owned.reduce((n,a)=>n+quantity(a.id),0);
+    count.textContent=owned.length+' animal types owned · '+total+' total animals';
+    const space=window.PetlingsFarms?.current==='space';
+    totals.hidden=space;
+    if(space){totals.innerHTML='';return;}
+    const counts=Array(11).fill(0);counts[0]=total;
+    for(const a of owned){const t=Number(a.tier);if(Number.isInteger(t)&&t>=1&&t<=10)counts[t]+=quantity(a.id);}
+    if(!totals.children.length)totals.innerHTML=[1,2,3,4,5,6,7,8,9,10,0].map(t=>`<button type="button" data-tier-total="${t}" style="--tier-fill:${palette[t]};--tier-ink:${ink[t]};--tier-number:${[0,7,8,10].includes(t)?'#fff':'#50321e'}"><span>${t?'T'+t:'All'}</span><strong></strong></button>`).join('');
+    for(const b of totals.children){const t=Number(b.dataset.tierTotal),active=tier.value===(t?String(t):'all');b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',`${t?'Tier '+t:'All tiers'}: ${counts[t]} pets`);b.querySelector('strong').textContent=counts[t].toLocaleString();}
   }
   function draw(){
     updateCount();
@@ -56,6 +68,7 @@
     const row=e.target.closest('[data-animal-id]');
     if(row)setInventory(row.dataset.animalId,e.target.value);
   });
+  totals.addEventListener('click',e=>{const b=e.target.closest('button[data-tier-total]');if(!b||totals.hidden)return;tier.value=b.dataset.tierTotal==='0'?'all':b.dataset.tierTotal;draw();});
   [search,tier,display].forEach(el=>el.addEventListener(el===search?'input':'change',draw));
   reset.addEventListener('click',()=>{
     if(!remoteReady||changingFarm){toast('Wait for this farm to finish loading.');return;}
