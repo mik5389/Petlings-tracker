@@ -1,5 +1,5 @@
 /* Cache public app files and public artwork only. Never cache Supabase API/auth responses. */
-const VERSION='petlings-tracker-shell-codewisp2',ART='petlings-tracker-public-art-v1';
+const VERSION='petlings-tracker-shell-tiercounts1',ART='petlings-tracker-public-art-v1';
 let artWrites=0;
 const scope=self.registration.scope;
 const files=[
@@ -25,13 +25,13 @@ const files=[
   "assets/ranking-engine.js?v=rankfast1",
   "assets/discover-ui.js?v=companion1",
   "assets/farm-ui.js?v=companion1",
-  "assets/game-theme.css?v=home1",
+  "assets/game-theme.css?v=tiercounts1",
   "assets/guided-engine.js?v=home1",
   "assets/guided-ui.js?v=companion1",
   "assets/home-recommendation-worker.js?v=rankfast1",
   "assets/home-ui.css?v=home1",
   "assets/home-ui.js?v=companion1",
-  "assets/inventory-ui.js?v=companion1",
+  "assets/inventory-ui.js?v=tiercounts1",
   "assets/personal-sync.js?v=companion1",
   "assets/quick-merge-engine.js?v=home1",
   "assets/quick-merge-ui.js?v=companion1",
